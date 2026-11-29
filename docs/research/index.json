@@ -1,9 +1,9 @@
 {
   "schema": "equity-research-index/1",
   "project": "Equity Research",
-  "app_url": "https://github.com/Rexmiao/equity-research",
-  "updated": "2026-11-28",
-  "note": "Read by the daily digest's Research section. Same entry fields as alpha-lab-research-index/1. Every entry links to a document on GitHub. Personal research notes, not investment advice. Entries are set to 'published' only after the linked file is pushed and verified online.",
+  "app_url": "https://research.levyquant.ai/#equity",
+  "updated": "2026-11-29",
+  "note": "Read by the daily digest's Research section and by research.levyquant.ai. Same entry fields as alpha-lab-research-index/1, plus site_url. `url` is the GitHub source (research.levyquant.ai derives the raw Markdown from it, so keep it as github.com/Rexmiao/equity-research/blob/main/<path>.md); `site_url` is the reader-facing page on research.levyquant.ai. Personal research notes, not investment advice. Entries are set to 'published' only after the linked file is pushed and verified online.",
   "entries": [
     {
       "id": "er-memory-sector-2026-11",
@@ -14,7 +14,8 @@
       "summary_en": "Micron, Sandisk and SK hynix each posted operating margins near 80% in their latest quarter, Samsung's DS division about 72% and Kioxia about 77% for the half-year. AI-server demand plus new fabs that only start output between mid-2027 and 2029 have left DRAM and NAND undersupplied, and suppliers have locked over half of 2027-28 capacity into multi-year agreements. Key risks are a wave of new capacity from late 2028 and weakening phone and PC demand as prices rise.",
       "status": "published",
       "url": "https://github.com/Rexmiao/equity-research/blob/main/sectors/memory/2026-11_memory_sector_overview.md",
-      "page": "https://github.com/Rexmiao/equity-research"
+      "site_url": "https://research.levyquant.ai/?note=er-memory-sector-2026-11",
+      "page": "https://research.levyquant.ai/"
     },
     {
       "id": "er-mu-fy2026-q4",
@@ -25,7 +26,8 @@
       "summary_en": "Micron's FQ4 FY26 (ended Sept 3, 2026; a 14-week quarter in a 53-week year) revenue of $54.2B topped the high end of guidance and LSEG consensus by 6.2%, with non-GAAP gross margin of 87.0%. DRAM prices rose by a high-teens percentage and NAND about 30%; FQ1 FY27 is guided to $61.5B +/- $1.5B and FY27 capex is rising. RPO was about $134B at quarter end; note the extra week and that HBM margins still trail conventional DRAM.",
       "status": "published",
       "url": "https://github.com/Rexmiao/equity-research/blob/main/coverage/MU/2026-Q4_earnings.md",
-      "page": "https://github.com/Rexmiao/equity-research"
+      "site_url": "https://research.levyquant.ai/?note=er-mu-fy2026-q4",
+      "page": "https://research.levyquant.ai/"
     },
     {
       "id": "er-nvda-fy2027-q3",
@@ -36,7 +38,8 @@
       "summary_en": "NVIDIA's Q3 FY2027 (Aug-Oct 2026) revenue of $115.8B beat the top of guidance; networking exceeded $21B and Vera Rubin generated nearly $20B in its first quarter. Q4 is guided to $130B (an extra week; about +4% q/q on a 13-week basis) at 71-72% gross margin, which management called the bottom amid higher supply costs. Supply commitments rose to $390B and guarantees total $118B; Jensen Huang resigned on Nov 11 and was reinstated on Nov 23 while an independent board investigation continues.",
       "status": "published",
       "url": "https://github.com/Rexmiao/equity-research/blob/main/coverage/NVDA/2027-Q3_earnings.md",
-      "page": "https://github.com/Rexmiao/equity-research"
+      "site_url": "https://research.levyquant.ai/?note=er-nvda-fy2027-q3",
+      "page": "https://research.levyquant.ai/"
     }
   ]
 }
