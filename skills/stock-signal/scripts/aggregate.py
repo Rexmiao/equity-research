@@ -20,8 +20,8 @@ Rules (fixed so the same views always give the same label; all views are relativ
    - "Neutral"          otherwise
 Unknown view strings are treated as abstain and reported in "warnings".
 
-Settle-after date = reference date + horizon weekdays (exchange holidays are not
-excluded; settle.py uses the first close on or after that date found for both the
+Settle-after date = reference date + horizon NYSE trading days (weekends and regular
+NYSE holidays skipped; settle.py uses the first close on or after that date found for both the
 ticker and SPY).
 
 Standard library only. Prints JSON to stdout first, then appends to the ledger, so a
@@ -44,11 +44,50 @@ LABEL_ZH = {
 }
 
 
-def add_weekdays(start, n):
+def _easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    return dt.date(y, (h + l - 7 * m + 114) // 31, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def _nth_weekday(y, month, weekday, n):
+    d = dt.date(y, month, 1)
+    d += dt.timedelta(days=(weekday - d.weekday()) % 7)
+    return d + dt.timedelta(weeks=n - 1)
+
+
+def _last_weekday(y, month, weekday):
+    d = dt.date(y + (month == 12), month % 12 + 1, 1) - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() - weekday) % 7)
+
+
+def _observed(d):
+    return d - dt.timedelta(days=1) if d.weekday() == 5 else d + dt.timedelta(days=1) if d.weekday() == 6 else d
+
+
+def nyse_holidays(y):
+    """Regular NYSE full-day holidays (unscheduled closures are not known in advance)."""
+    h = {_nth_weekday(y, 1, 0, 3), _nth_weekday(y, 2, 0, 3), _easter(y) - dt.timedelta(days=2),
+         _last_weekday(y, 5, 0), _observed(dt.date(y, 7, 4)), _nth_weekday(y, 9, 0, 1),
+         _nth_weekday(y, 11, 3, 4), _observed(dt.date(y, 12, 25))}
+    if dt.date(y, 1, 1).weekday() != 5:  # a Saturday New Year's Day is not observed on Dec 31
+        h.add(_observed(dt.date(y, 1, 1)))
+    if y >= 2022:
+        h.add(_observed(dt.date(y, 6, 19)))
+    return h
+
+
+def add_trading_days(start, n):
     d, added = start, 0
     while added < n:
         d += dt.timedelta(days=1)
-        if d.weekday() < 5:
+        if d.weekday() < 5 and d not in nyse_holidays(d.year):
             added += 1
     return d
 
@@ -132,7 +171,7 @@ def main():
     n_bull, n_neu, n_bear, n_abs = c["bullish"], c["neutral"], c["bearish"], c["abstain"]
     label, net = label_for(n_bull, n_neu, n_bear)
 
-    settle_after = add_weekdays(dt.date.fromisoformat(a.ref_date), a.horizon).isoformat() if a.ref_date else None
+    settle_after = add_trading_days(dt.date.fromisoformat(a.ref_date), a.horizon).isoformat() if a.ref_date else None
     settleable = None not in (a.ref_date, a.ref_price, a.spy_ref_price)
 
     summary = {
