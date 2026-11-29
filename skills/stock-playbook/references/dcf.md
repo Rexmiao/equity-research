@@ -63,8 +63,60 @@ Save every raw file under `<output>/data/`. If an input needs arithmetic (NWC %,
 7. Write the note from the template below, copying tables from `<T>_dcf_tables.md` verbatim. If you reword the script's sentences (exit cross-check, reverse DCF), keep the numbers identical and say they are reworded.
 8. Ledger (only if the user wants calls tracked, common.md §7):
    `python scripts/dcf.py value --input ... --log <ledger.jsonl> --spy-ref-price <SPY close on price date> --spy-csv <output>/data/SPY_daily.csv --stock-csv <output>/data/<T>_daily.csv --ref-source "<source>" --model <model id>`
-   `--spy-csv` and `--stock-csv` are both required with `--log`: the script refuses to log unless both closes on `price_date` match those files within 0.01.
+   `--spy-csv` and `--stock-csv` are both required with `--log`: the script refuses to log unless both closes on `price_date` match those files within 0.01. A judgment DCF logs as module `dcf-manual`; module `dcf` (`stock-playbook/dcf` in `comparison/PLAN.md`) is reserved for the rule-based `dcf.py auto`, so the two never share a method key.
    Rule (fixed): base-case value ÷ price − 1 ≥ +15% → bullish, ≤ −15% → bearish, otherwise neutral. Horizon defaults to 20 trading days only so the call is comparable with stock-signal; state that a DCF is a long-horizon valuation and its gap is not expected to close in 20 days.
+
+## Rule-based variant: `dcf.py auto` (dcf-auto v1)
+
+Use it when DCF readings must be comparable across names and rounds, as in the method comparison (`comparison/PLAN.md`). Every input is set by a fixed rule. Neither you nor the model chooses any of them, so the defaults table above does **not** apply. The rules are frozen as "dcf-auto v1". To change one, add a new version and keep settling the old calls.
+
+Command:
+`python scripts/dcf.py auto --facts <output>/data/companyfacts_<CIK>.json --ticker <T> --price-date <YYYY-MM-DD> --stock-csv <output>/data/<T>_daily.csv --spy-csv <output>/data/SPY_daily.csv --out-json <output>/data/<T>_auto.json --out-md <output>/data/<T>_auto.md [--write-input <output>/data/<T>_auto_input.json] [--full-history]`
+- Use `--cik <CIK> [--cache-dir <output>/data]` to fetch the facts instead of passing `--facts`.
+- The CSVs need five years of history (`prices.py --range 5y`) for the 60-month beta. A stock CSV that starts later is an input error. Pass `--full-history` only when the CSV starts at the ticker's listing (`prices.py --range max`); then fewer months are used (flagged), and fewer than 36 means no reading. The SPY CSV must always cover the 60 months.
+- **Point in time.** Only companyfacts entries filed strictly before the price date are used. An entry filed on the price date may have come after that day's close. An earlier price date therefore uses the quarter that was public then.
+
+| Input | Rule |
+| --- | --- |
+| Base revenue | TTM revenue (latest 4 consecutive quarters; sec.py's revenue concept) |
+| Growth | g1 = TTM ÷ prior TTM − 1 from 8 consecutive quarters, clipped to [−20%, +50%]; g_t = g1 + (2.5% − g1) × (t − 1) ÷ 4, so year 5 = 2.5% |
+| EBIT margin, D&A %, capex % | Equal-weighted mean of the quarterly ratios (item ÷ revenue) over the latest 12 consecutive revenue quarters that have the item. Needs at least 4 quarters, and the latest quarter must be one of them. Fewer than 12 quarters, or different quarter sets for different items, is flagged. Each ratio is held constant for 5 years; the revenue-weighted ratio is reported but not used. When sec.py's D&A concept is `Depreciation` alone, D&A = `Depreciation + AmortizationOfIntangibleAssets` (flagged), because GAAP EBIT is after that amortization. If the amortization is reported but not for the latest quarter, or intangibles exist without it, there is no reading. A TTM that spans more than 366 days (a 53-week year) is flagged |
+| Tax, ΔNWC, terminal growth | 21%; 10% of incremental revenue; 2.5%; mid-year discounting |
+| rf, ERP | 4.5% and 5.0%, fixed constants (not market quotes) |
+| Beta | `beta` subcommand on adj_close month-ends up to the price date, 60 monthly returns versus SPY. Only with `--full-history` (a listing shorter than five years): the most available down to 36 (flagged). Clipped to [0.8, 2.5] |
+| Cost of debt | TTM interest expense ÷ total debt, clipped to [rf, rf + 6%]; rf + 2% if it cannot be computed (flagged) |
+| Weights | Equity = close × cover-page shares; debt = total debt at book value, as a proxy for market value |
+| Cash | Cash and equivalents + short-term investments (sec.py's concepts, including `DebtSecuritiesCurrent`) + long-term marketable securities (only `MarketableSecuritiesNoncurrent` / `AvailableForSaleSecuritiesDebtSecuritiesNoncurrent` / `DebtSecuritiesNoncurrent`), all at the latest quarter end. An investment line not reported in the 730 days before that date counts as 0 (flagged). A line reported in that span but not at that date means no reading, because the company has probably moved it to another concept |
+| Debt | sec.py `debt_total` at the latest quarter end |
+| Shares | Cover-page `dei:EntityCommonStockSharesOutstanding` (not diluted) |
+| Price | CSV close on the price date |
+
+**Input errors.** These are operator mistakes, not the method failing. The script exits with code 2 and logs nothing when:
+- a CSV is missing;
+- either CSV has no close on the price date (a wrong date, a holiday or a stale download);
+- the SPY CSV, or the stock CSV without `--full-history`, starts too late for 60 monthly returns;
+- `--log` is given with a price date that is not an NYSE trading day, or without `--spy-ref-price`.
+
+**No reading.** The script refuses, exits with code 3 and prints JSON with `"status": "no reading"` and the `reason`, when any of these holds:
+- no quarterly revenue (for example a 20-F filer);
+- fewer than 8 consecutive revenue quarters;
+- operating income, D&A or capex is missing or lacks the latest quarter, or D&A is depreciation only while intangible amortization is reported without the latest quarter;
+- the latest quarter end is after the price date or more than 180 days before it;
+- cash, total debt or cover-page shares are missing or stale, or an investment line reported in the last 730 days is missing at the latest quarter end;
+- the cover page shows two share counts on one date;
+- beta has fewer than 36 monthly returns (`--full-history` only);
+- the value path rejects the derived inputs.
+
+With `--log`, a refusal is written as reading "none" ("No reading", not settleable) with the reason. Do not fill the gap by hand.
+
+**Reading and logging.** The reading uses the same ±15% rule. `--log <ledger>` needs `--spy-ref-price` (the round's SPY close). It checks that price and the stock close against the CSVs within 0.01, as `value` does, and logs both rounded to 4 decimals. Lines go to module `dcf`, the `stock-playbook/dcf` method of `comparison/PLAN.md`. The ledger detail carries the rule version, every derived input, the beta and cost-of-debt derivation, the ratio windows and the flags.
+
+**Limits to state.**
+- Through-cycle averaging over 12 quarters can still sit at a cyclical peak or trough.
+- Clipped growth on a boom year still compounds.
+- Book debt stands in for market debt.
+- The fixed rf may differ from the current Treasury yield.
+- These readings measure a mechanical rule, not a considered valuation.
 
 ## Formulas (what the script does)
 
