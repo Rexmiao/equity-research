@@ -42,3 +42,13 @@ docs/research/index.json                研报目录
 ## 工具
 
 研报框架参考 Anthropic 官方 `equity-research` 插件的 sector-overview 与 earnings-analysis 技能，并按上面的写作规则改写。
+
+## 相关项目 / Related projects
+
+| 项目 Project | 链接 Link | 说明 Notes |
+| --- | --- | --- |
+| 研究台 Research Desk | <https://research.levyquant.ai/>（源码 source: [Rexmiao/research-desk](https://github.com/Rexmiao/research-desk)） | 本仓库研报的在线阅读站，另有定性研究笔记 / Reading site for these reports, plus qualitative notes |
+| Lévy Quant 总站投研栏 | <https://levyquant.ai/#invest> | 总站“投研”栏目 / Research section of the Lévy Quant hub |
+| 个人网站项目页 | <https://rexy.levyquant.ai/projects/research-desk/> | Research Desk · 投研项目介绍 / Project page |
+| Alpha Lab 研究目录 | [alpha-trading-lab/docs/research](https://github.com/Rexmiao/alpha-trading-lab/blob/main/docs/research/README.md) | 量化研究记录 / Quantitative research records |
+| Lévy Quant 日报 | <https://daily.levyquant.ai/> | 每日简报，“研究”栏链接到本仓库研报 / Daily briefing whose Research section links these reports |
