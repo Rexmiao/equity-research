@@ -35,8 +35,8 @@
 
 不推送：`AGENTS.md`、`PROJECT_STATUS.md`、`docs/DIGEST_HANDOFF.md`（含本机工作约定与跨项目进度）、`digest-feed/`（已被 `index.json` 取代）。
 
-## 4. 推送后要做
+## 4. 推送结果（2026-11-28）
 
-1. 打开三个 `url`，确认不再 404。
-2. 把 `index.json` 中对应条目的 `status` 从 `draft` 改为 `published`，并删去 note 里“仓库尚未创建”的说明。
+1. 6 个文件已推送到 `Rexmiao/equity-research` 的 `main`；线上文件与本机文件的 SHA-256 逐个一致，6 个 `blob/main/...` 链接均返回 HTTP 200。
+2. 之后把 `index.json` 三条的 `status` 改为 `published`，并删去 note 里“仓库尚未创建”的说明。
 3. 日报正式发送仍需用户另行同意。
