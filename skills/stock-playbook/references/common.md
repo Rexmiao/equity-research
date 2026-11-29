@@ -105,9 +105,24 @@ Fix what the check finds, then report.
 
 ## 7. Ledger (optional, only for directional modules)
 
-Modules that end in a directional reading versus SPY (`factor-rank` and `dcf`) can log it with `scripts/ledger.py log`. The reading comes from the module's fixed rule, not the writer's judgment. The ledger line has the same shape as the stock-signal skill's ledger, so the two skills can share one file and be compared later with `scripts/ledger.py settle`. Log only when the user wants calls tracked, and log only when the reference closes for the ticker and SPY are verified. Both scripts enforce this:
+Modules that end in a directional reading versus SPY (`factor-rank` and `dcf`, plus the two baselines in `scripts/baselines.py`) can log it with `scripts/ledger.py log`. The reading comes from the module's fixed rule, not the writer's judgment. The ledger line has the same shape as the stock-signal skill's ledger, so the two skills can share one file and be compared later with `scripts/ledger.py settle`. Log only when the user wants calls tracked, and log only when the reference closes for the ticker and SPY are verified. Both scripts enforce this:
 - `factor_rank.py` needs `--closes-verified` and a SPY price.
-- `dcf.py` needs `--spy-csv` and `--stock-csv`, and checks the closes against them.
+- `dcf.py` needs `--spy-ref-price`, `--spy-csv` and `--stock-csv`, and checks the closes against them. `dcf.py auto` builds every input by fixed rules ("dcf-auto v1", see `dcf.md`), so its readings can be compared with other methods. It logs as module `dcf`. When an input is missing or stale it refuses and, with `--log`, records "no reading" with the reason. `dcf.py value --log`, a DCF with judgment inputs, logs as module `dcf-manual`.
+- `baselines.py` writes the two baselines (`baseline-momentum`, `baseline-bullish`). It reads the reference closes from the CSVs and needs `--spy-ref-price`, which must match the SPY CSV.
+
+A method that cannot reach a reading logs `ledger.py log --reading none --reason "<why>"`: the line is labelled "No reading", is never settled, and still counts as a call. Do not replace a missing reading with a guess.
+
+"No reading" means the method could not get its data. It is not for operator mistakes. `dcf.py auto` and `baselines.py` stop with exit code 2 and log nothing for these:
+- a missing CSV;
+- a CSV without a close on the reference date;
+- a reference date that is not an NYSE trading day;
+- a stock CSV too short for the 60-month beta (`dcf.py auto`, unless `--full-history`).
+
+Fix the input and run again.
+
+To compare methods, run `scripts/compare.py --ledger <ledger.jsonl> [--settled <settled.jsonl>] --out-json ... --out-md ...`. Before settlement it reports readings, neutral share and pairwise agreement only. With the `settled.jsonl` from `ledger.py settle` it adds hits as "hits/scored" counts and the mean excess return of bullish minus bearish calls. Calls in one round move together, so independent observations are far fewer than calls.
+- stock-signal's "Split" label counts as a neutral reading; "Insufficient" counts as no reading.
+- Settle a shared ledger only with `ledger.py settle`. stock-signal's `settle.py` does not record the method, and it would overwrite `settled.jsonl`. compare.py refuses its lines when the ledger holds playbook calls.
 
 The horizon is counted in NYSE trading days: weekends and regular NYSE holidays are skipped.
 
