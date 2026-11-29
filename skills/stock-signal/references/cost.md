@@ -8,7 +8,7 @@ In Claude Code (or another Claude app with code execution and files), a run uses
 
 A program that calls a model API directly is billed per token by that provider, plus any web-search or fetch tool fees.
 
-**Measured run** (NVDA, 2026-11-29, Claude Opus 5.5, one agent writing all four analysts, both languages): 39 model calls; about 2.86 million cached input tokens read, 0.29 million written to cache, 48 thousand output tokens. Most of the input is the growing conversation being re-sent on each call while facts are gathered, which is why prompt caching matters so much.
+**Measured run** (NVDA, 2026-11-29, Claude Opus 5.5, one agent writing all four factors, both languages): 39 model calls; about 2.86 million cached input tokens read, 0.29 million written to cache, 48 thousand output tokens. Most of the input is the growing conversation being re-sent on each call while facts are gathered, which is why prompt caching matters so much.
 
 Cost of that same token profile at Anthropic list prices (as listed 2026-11-03; cache writes priced at 1.25× input for the 5-minute cache, cache reads as listed):
 
@@ -27,4 +27,4 @@ Notes:
 
 ## Other models
 
-The steps are model-agnostic: the briefs are plain text and analysts return plain JSON, so a program can run them on any provider's model (OpenAI, Google, open-weight models and others). Prices differ by provider and change often; multiply that provider's current prices by the token profile above for a first estimate, then measure. Record the model id in the ledger so results from different models are not mixed when scoring.
+The steps are model-agnostic: the briefs are plain text and factors return plain JSON, so a program can run them on any provider's model (OpenAI, Google, open-weight models and others). Prices differ by provider and change often; multiply that provider's current prices by the token profile above for a first estimate, then measure. Record the model id in the ledger so results from different models are not mixed when scoring.
