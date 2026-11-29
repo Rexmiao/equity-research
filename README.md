@@ -28,6 +28,40 @@ A Claude skill that runs four independent factor views (fundamentals, valuation,
 
 安装 / Install: copy `skills/stock-signal/` to `~/.claude/skills/stock-signal/` (Claude Code), or download the zip from the page above and upload it in your Claude skills settings.
 
+## 技能 / Skill：stock-playbook（股票十法）
+
+[`skills/stock-playbook/`](skills/stock-playbook/SKILL.md) 是一个 Claude 技能，用来研究美股，包含十个固定的分析模块：
+
+1. 10-K 风险因素逐年对比，并给出对 EBITDA 影响的情景区间；
+2. 均值回归回测，含止损止盈；
+3. ATR 追踪止损；
+4. 两只股票的五项估值对比；
+5. 五年 DCF，含敏感性分析和反向 DCF；
+6. 多因子加权排名（市盈率、增长、RSI）；
+7. 加息对小盘股现金流的冲击；
+8. 对角价差（穷人的备兑看涨）；
+9. 供应链地缘风险图；
+10. 交易日志复盘。
+
+每个模块的数据都有来源，计算交给固定的 Python 脚本（只用标准库），同样的输入总是得出同样的结果。输出写明假设，以及"这个结果不能说明什么"。不给买卖建议或目标价，也不下单。DCF 和排名的结论可以记入与 stock-signal 相同格式的台账，以后比较两者的命中率。
+
+A Claude skill with ten fixed analysis plays for US stocks:
+
+1. 10-K risk-factor diff with EBITDA scenarios
+2. Mean-reversion backtest with stops
+3. ATR trailing stop
+4. Five-metric valuation comparison
+5. Five-year DCF with sensitivity and reverse DCF
+6. Multi-factor ranking
+7. Rate shock on small-cap cash flows
+8. Poor man's covered call
+9. Supply-chain geopolitical risk map
+10. Trading-journal review
+
+Data is sourced, and arithmetic is done by stdlib-only Python scripts. Every output lists its assumptions and limits. There is no advice, there are no price targets, and the skill places no orders.
+
+安装 / Install: copy `skills/stock-playbook/` to `~/.claude/skills/stock-playbook/` (Claude Code), or zip the folder and upload it in your Claude skills settings. Tests: `python -m unittest discover -s skills/stock-playbook/tests`.
+
 ## 写作规则
 
 - **来源**：每份研报末尾列出来源（链接、文件期间、检索日期）。
@@ -45,6 +79,7 @@ NBIS、AVGO、AMD、GOOGL、NVDA、SNDK、MU；Anthropic 未上市，只做行�
 coverage/<TICKER>/YYYY-QN_earnings.md   某一季财报分析（季度按公司财年）
 sectors/<sector>/                       行业概览
 skills/stock-signal/                    Claude 技能：四因子模型观点
+skills/stock-playbook/                  Claude 技能：股票十法（十个分析模块）
 docs/research/index.json                研报目录
 ```
 
