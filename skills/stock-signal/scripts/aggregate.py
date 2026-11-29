@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Tally analyst views for the stock-signal skill and optionally append a ledger entry.
+"""Tally factor views for the stock-signal skill and optionally append a ledger entry.
 
-Input: a JSON file containing a list of analyst objects, each with at least
-    {"analyst": "fundamentals|valuation|momentum|risk", "view": "bullish|neutral|bearish|abstain"}
-Optional "sample": 1, 2, ... when the same analyst brief was run more than once.
+Input: a JSON file containing a list of factor objects, each with at least
+    {"factor": "fundamentals|valuation|momentum|risk", "view": "bullish|neutral|bearish|abstain"}
+Optional "sample": 1, 2, ... when the same factor brief was run more than once.
+(The older key "analyst" is still accepted in place of "factor".)
 
 Rules (fixed so the same views always give the same label; all views are relative to SPY):
-1. Samples of the same analyst are collapsed first: the analyst's view is the most
+1. Samples of the same factor are collapsed first: the factor's view is the most
    common non-abstain view among its samples. A tie between different views makes
-   that analyst "split", which counts as an abstention. Each analyst gets one vote.
-2. valid = analysts with a bullish, neutral or bearish vote.
+   that factor "split", which counts as an abstention. Each factor gets one vote.
+2. valid = factors with a bullish, neutral or bearish vote.
 3. Label:
    - "Insufficient"     if valid < 3
    - "Split"            if bullish == bearish > 0 and neutral votes are fewer than bullish + bearish
@@ -61,14 +62,14 @@ def normalize(view, warnings, who):
 
 
 def collapse(views, warnings):
-    by_analyst = OrderedDict()
+    by_factor = OrderedDict()
     for i, item in enumerate(views):
         if not isinstance(item, dict):
             raise SystemExit(f"item {i} is not an object: {item!r}")
-        who = str(item.get("analyst") or f"analyst_{i + 1}").strip().lower()
-        by_analyst.setdefault(who, []).append(normalize(item.get("view"), warnings, who))
+        who = str(item.get("factor") or item.get("analyst") or f"factor_{i + 1}").strip().lower()
+        by_factor.setdefault(who, []).append(normalize(item.get("view"), warnings, who))
     result = OrderedDict()
-    for who, vs in by_analyst.items():
+    for who, vs in by_factor.items():
         counts = Counter(v for v in vs if v != "abstain")
         if not counts:
             final, agree = "abstain", None
@@ -126,8 +127,8 @@ def main():
         raise SystemExit("views_json must contain a non-empty JSON list")
 
     warnings = []
-    analysts = collapse(views, warnings)
-    c = Counter(v["view"] for v in analysts.values())
+    factors = collapse(views, warnings)
+    c = Counter(v["view"] for v in factors.values())
     n_bull, n_neu, n_bear, n_abs = c["bullish"], c["neutral"], c["bearish"], c["abstain"]
     label, net = label_for(n_bull, n_neu, n_bear)
 
@@ -138,7 +139,7 @@ def main():
         "ticker": a.ticker.upper(),
         "horizon_days": a.horizon,
         "benchmark": "SPY",
-        "n_analysts": len(analysts),
+        "n_factors": len(factors),
         "n_bullish": n_bull,
         "n_neutral": n_neu,
         "n_bearish": n_bear,
@@ -148,7 +149,7 @@ def main():
         "label": label,
         "label_zh": LABEL_ZH[label],
         "net_score": round(net, 2),
-        "analysts": {k: {kk: vv for kk, vv in v.items() if kk != "raw"} for k, v in analysts.items()},
+        "factors": {k: {kk: vv for kk, vv in v.items() if kk != "raw"} for k, v in factors.items()},
         "settle_after": settle_after,
         "settleable": settleable,
         "warnings": warnings,
@@ -172,7 +173,7 @@ def main():
             "model": a.model,
             "thesis": a.thesis,
             "summary": {k: summary[k] for k in ("n_bullish", "n_neutral", "n_bearish", "n_abstain", "net_score", "label")},
-            "analysts": {k: v["view"] for k, v in analysts.items()},
+            "factors": {k: v["view"] for k, v in factors.items()},
         }
         with open(a.ledger, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
