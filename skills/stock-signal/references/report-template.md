@@ -5,11 +5,11 @@ Fill in from the fact sheet, the factor JSON and the output of `aggregate.py`. K
 ## English
 
 ```markdown
-# {TICKER} — model panel view versus SPY, {HORIZON} trading days from {REF_DATE}
+# {TICKER} — four-factor model view versus SPY, {HORIZON} trading days from {REF_DATE}
 
 > Model opinion from public data, generated with the stock-signal skill. Not investment advice and not a recommendation to buy or sell. Vote counts are not probabilities, and this approach has not been validated by a backtest.
 
-**Panel: {LABEL} versus SPY** — {VOTES_TEXT}.
+**Four factors: {LABEL} versus SPY** — {VOTES_TEXT}.
 Reference closes on {REF_DATE}: {TICKER} {REF_PRICE}, SPY {SPY_REF_PRICE} ({REF_SOURCE}). Can be settled after {SETTLE_AFTER}. Model: {MODEL}.
 {ONE_SESSION_NOTE — include only if the factors ran in one session: "The four factors were written in one session, so they are less independent than separate runs."}
 
