@@ -30,7 +30,7 @@ This skill analyses and simulates. It does not give advice, set price targets or
 
 Some scripts have subcommands; the module file shows the full command lines:
 - `risk_diff.py`: `extract`, `diff`, `scenario`
-- `dcf.py`: `value`, `cycle`, `beta`
+- `dcf.py`: `value`, `cycle`, `beta`, `auto` (every input set by the fixed "dcf-auto v1" rules, for the method comparison)
 - `valuation_compare.py`: `compare`, `build`, `splits`
 - `pmcc.py`: `analyze`, `from-moomoo`
 - `journal_review.py`: `review`, `synth`
@@ -40,7 +40,9 @@ If a request spans several plays, for example "compare MU and AMD, then build a 
 Shared scripts:
 - `scripts/prices.py` fetches daily OHLCV CSVs.
 - `scripts/sec.py` reads SEC XBRL financials, with quarterly and TTM derivation.
-- `scripts/ledger.py` logs directional readings and settles them versus SPY.
+- `scripts/ledger.py` logs directional readings (or "no reading" with the reason) and settles them versus SPY.
+- `scripts/baselines.py` computes the two comparison baselines from price CSVs: `baseline-momentum` (20-day excess return versus SPY, ±5%) and `baseline-bullish` (always bullish), and can log them.
+- `scripts/compare.py` compares methods in one ledger: readings, neutral share, pairwise agreement and, after settlement, hits with sample size and the bullish-minus-bearish excess return.
 
 ## Workflow
 
