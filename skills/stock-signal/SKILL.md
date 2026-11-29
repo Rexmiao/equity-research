@@ -1,13 +1,15 @@
 ---
 name: stock-signal
-description: Multi-analyst model view on a single US-listed stock or ETF versus SPY — gathers public data with numbered sources, runs four independent analyst perspectives (fundamentals, valuation, momentum, risk & catalysts), tallies their bullish / neutral / bearish votes with a fixed script, writes a cited research note in Chinese and/or English, and logs the call in a local ledger so its hit rate can be measured later. Use this whenever someone wants a structured model opinion on a ticker over a horizon — "is NVDA bullish or bearish", "run the analysts on MU", "what's the model view on AMD for next month", "stock-signal NVDA", "看多还是看空", "给我一个模型观点", "这只股票信号怎么样" — and when they ask to settle or score past calls ("how did my signals do", "settle the ledger"). Produces research, not investment advice.
+description: Multi-factor model view on a single US-listed stock or ETF versus SPY — gathers public data with numbered sources, runs four independent factor views (fundamentals, valuation, momentum, risk & catalysts), tallies their bullish / neutral / bearish votes with a fixed script, writes a cited research note in Chinese and/or English, and logs the call in a local ledger so its hit rate can be measured later. Use this whenever someone wants a structured model opinion on a ticker over a horizon — "is NVDA bullish or bearish", "run the factors on MU", "what's the model view on AMD for next month", "stock-signal NVDA", "看多还是看空", "给我一个模型观点", "这只股票信号怎么样" — and when they ask to settle or score past calls ("how did my signals do", "settle the ledger"). Produces research, not investment advice.
 ---
 
 # stock-signal
 
 Turn one ticker into a cited, multi-perspective **model view** relative to SPY, and keep a record of it so that over time the user can check whether these views are worth anything.
 
-The output is deliberately modest. Language models are good at reading filings and arguing a case; they are not calibrated forecasters. A number like "82% confidence" written by a model is not a probability, and people read it as one. So this skill shows **how independent analyst perspectives voted and why**, never a made-up probability, and it logs every call so real hit rates can be measured later.
+The output is deliberately modest. Language models are good at reading filings and arguing a case; they are not calibrated forecasters. A number like "82% confidence" written by a model is not a probability, and people read it as one. So this skill shows **how independent factor views voted and why**, never a made-up probability, and it logs every call so real hit rates can be measured later.
+
+Here a **factor** means one judgment lens — fundamentals, valuation, momentum, or risk & catalysts — worked through by a model from the fact sheet. It is not a quantitative factor score from a factor model, and the note should not suggest otherwise.
 
 ## Inputs
 
@@ -18,13 +20,13 @@ Ask only for what is missing; use defaults otherwise.
 | Ticker | — (required) | US-listed stock or ETF. For other markets, say coverage may be thin. |
 | Horizon | 20 trading days | Accept "1 month", "3 months", etc. Convert to trading days (~21 per month). |
 | Thesis (optional) | none | A sentence to test, e.g. "HBM pricing keeps rising through 2027". |
-| Samples per analyst | 1 | 2–3 runs each brief several times; the script collapses them to one vote per analyst and reports how often the samples agreed. |
+| Samples per factor | 1 | 2–3 runs each brief several times; the script collapses them to one vote per factor and reports how often the samples agreed. |
 | Output language | the user's language | `zh`, `en`, or `both`. |
 | Output folder | `./stock-signal/` in the current working directory | Create it if it does not exist. Reports and `ledger.jsonl` go here. |
 
 ## Workflow
 
-### 1. Build the fact sheet (the only thing analysts see)
+### 1. Build the fact sheet (the only thing factors see)
 
 Write `<output>/<YYYY-MM-DD>_<TICKER>_facts.md`. Read `references/data-sources.md` for where to look and how to cite. Everything downstream depends on this page, so:
 
@@ -33,23 +35,23 @@ Write `<output>/<YYYY-MM-DD>_<TICKER>_facts.md`. Read `references/data-sources.m
 - State fiscal periods exactly; many fiscal years differ from calendar years.
 - **Check for material events since the last earnings report.** Read the company's recent filings (for US companies, every 8-K filed since the last 10-Q/10-K, plus the latest press releases). Leadership changes, guidance updates, investigations and deals often happen between earnings and later news coverage can be stale or wrong. When a company filing and a news story disagree, the filing wins; record both if it matters.
 - Record **reference closes for the ticker and for SPY** on the same date (the latest close you can verify), with the source. If you cannot verify them, write "reference price unavailable"; the ledger entry will be logged as unsettleable rather than guessed.
-- Include returns over 1, 3 and 12 months **for both the ticker and SPY**, distance from the 52-week high, and volatility if available, because every analyst judges performance relative to SPY.
+- Include returns over 1, 3 and 12 months **for both the ticker and SPY**, distance from the 52-week high, and volatility if available, because every factor judges performance relative to SPY.
 - If a source fails (403, paywall, unreadable PDF), say so in the fact sheet. Never fill gaps with remembered numbers; training data is stale.
 
 Aim for about one page: latest results and guidance, material events since then, price action versus SPY, valuation with the price date, dated catalysts inside the horizon, and the few risks that matter.
 
-### 2. Run four independent analysts
+### 2. Run four independent factors
 
-Read `references/analyst-briefs.md` for the four briefs and the JSON each returns.
+Read `references/factor-briefs.md` for the four briefs and the JSON each returns.
 
 Independence is the point; four copies of one opinion add nothing.
 
-- If you can spawn subagents, give each analyst **only** its brief, the fact sheet, the horizon and the optional thesis. Run them in parallel; repeat each brief `samples` times as separate agents (add `"sample": 1, 2, ...`).
-- If you cannot, write each view in turn, re-reading only its brief and the fact sheet before each one, and say in the note that the analysts ran in one session.
+- If you can spawn subagents, give each factor **only** its brief, the fact sheet, the horizon and the optional thesis. Run them in parallel; repeat each brief `samples` times as separate agents (add `"sample": 1, 2, ...`).
+- If you cannot, write each view in turn, re-reading only its brief and the fact sheet before each one, and say in the note that the factors ran in one session.
 
-An analyst that cannot reach a view from the facts returns `"view": "abstain"` with the reason. Abstaining is honest; a default "neutral" is not.
+A factor that cannot reach a view from the facts returns `"view": "abstain"` with the reason. Abstaining is honest; a default "neutral" is not.
 
-Save all analyst outputs as one JSON array: `<output>/<YYYY-MM-DD>_<TICKER>_views.json`.
+Save all factor outputs as one JSON array: `<output>/<YYYY-MM-DD>_<TICKER>_views.json`.
 
 ### 3. Tally with the script, not by judgment
 
@@ -63,9 +65,9 @@ The script collapses samples, counts votes, assigns a label (Leaning bullish / N
 
 ### 4. Write the note
 
-Use `references/report-template.md`. Save `<output>/<YYYY-MM-DD>_<TICKER>_view.md` (Chinese, or the only language) and `..._view.en.md` (English) when writing both. Include the vote table, each analyst's strongest cited points, what would change each view, key dates, sources, and the notice.
+Use `references/report-template.md`. Save `<output>/<YYYY-MM-DD>_<TICKER>_view.md` (Chinese, or the only language) and `..._view.en.md` (English) when writing both. Include the vote table, each factor's strongest cited points, what would change each view, key dates, sources, and the notice.
 
-Words matter. Write "3 of 4 analysts lean bullish versus SPY", not "buy". Show votes as counts, not decimals or percentages. No position sizes, price targets, or entry and exit levels. If the user asks "so should I buy it?", explain that this is a structured model opinion from public data, not personal advice, and point to the votes and the reasons.
+Words matter. Write "3 of 4 factors lean bullish versus SPY", not "buy". Show votes as counts, not decimals or percentages. No position sizes, price targets, or entry and exit levels. If the user asks "so should I buy it?", explain that this is a structured model opinion from public data, not personal advice, and point to the votes and the reasons.
 
 ### 5. Report back
 
