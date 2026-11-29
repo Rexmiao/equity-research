@@ -1,6 +1,8 @@
 # Equity Research｜财报与行业研究
 
-个人的基本面研究笔记：上市公司财报分析、行业概览、同业对比和投资论点跟踪。中文为主，每份研报末尾附中英双语摘要。
+个人的基本面研究笔记：上市公司财报分析、行业概览、同业对比和投资论点跟踪。每份研报有中文原文和完整英文版。
+
+Personal fundamental research notes: earnings analyses, sector overviews and thesis tracking. Every report is available in Chinese and English.
 
 **在线阅读：<https://research.levyquant.ai/#equity>**（Lévy Quant 研究站“财报与行业研究”一栏）。本仓库是研报的源文件和版本记录。
 
@@ -8,11 +10,13 @@
 
 ## 研报目录
 
-| 日期 | 研报（源文件） | 期间 | 在线阅读 |
-| --- | --- | --- | --- |
-| 2026-11-28 | [存储芯片行业概览（HBM／DRAM／NAND）](sectors/memory/2026-11_memory_sector_overview.md) | 各公司截至 2026-11-28 的最近一季 | [research.levyquant.ai](https://research.levyquant.ai/?note=er-memory-sector-2026-11) |
-| 2026-11-28 | [美光（MU）FQ4 FY2026 财报分析](coverage/MU/2026-Q4_earnings.md) | 截至 2026-09-03 | [research.levyquant.ai](https://research.levyquant.ai/?note=er-mu-fy2026-q4) |
-| 2026-11-28 | [英伟达（NVDA）FY2027 Q3 财报分析](coverage/NVDA/2027-Q3_earnings.md) | 截至 2026-10-25 | [research.levyquant.ai](https://research.levyquant.ai/?note=er-nvda-fy2027-q3) |
+| 日期 | 研报 | 期间 | 源文件 | 在线阅读 |
+| --- | --- | --- | --- | --- |
+| 2026-11-28 | 存储芯片行业概览（HBM／DRAM／NAND）<br>Memory Sector Overview | 各公司截至 2026-11-28 的最近一季 | [中文](sectors/memory/2026-11_memory_sector_overview.md) · [English](sectors/memory/2026-11_memory_sector_overview.en.md) | [中文](https://research.levyquant.ai/?note=er-memory-sector-2026-11&lang=zh) · [English](https://research.levyquant.ai/?note=er-memory-sector-2026-11&lang=en) |
+| 2026-11-28 | 美光（MU）FQ4 FY2026 财报分析<br>Micron FQ4 FY2026 Earnings | 截至 2026-09-03 | [中文](coverage/MU/2026-Q4_earnings.md) · [English](coverage/MU/2026-Q4_earnings.en.md) | [中文](https://research.levyquant.ai/?note=er-mu-fy2026-q4&lang=zh) · [English](https://research.levyquant.ai/?note=er-mu-fy2026-q4&lang=en) |
+| 2026-11-28 | 英伟达（NVDA）FY2027 Q3 财报分析<br>NVIDIA Q3 FY2027 Earnings | 截至 2026-10-25 | [中文](coverage/NVDA/2027-Q3_earnings.md) · [English](coverage/NVDA/2027-Q3_earnings.en.md) | [中文](https://research.levyquant.ai/?note=er-nvda-fy2027-q3&lang=zh) · [English](https://research.levyquant.ai/?note=er-nvda-fy2027-q3&lang=en) |
+
+每份研报都有中文原文和完整英文版（`*.en.md`），数字、来源和标注逐项一致。Each report has a Chinese original and a full English version (`*.en.md`) with the same figures, sources and labels.
 
 机器可读目录：[`docs/research/index.json`](docs/research/index.json)（schema `equity-research-index/1`）。公开前复核记录：[`docs/PUBLISH_REVIEW_2026-11-28.md`](docs/PUBLISH_REVIEW_2026-11-28.md)。
 
