@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Log a playbook result as a scoreable call versus SPY, and settle past calls.
 
-Only modules that end in a directional reading log calls (factor-rank and dcf).
+Only modules that end in a directional reading log calls (factor-rank; dcf, the
+rule-based `dcf.py auto`; dcf-manual, `dcf.py value` with judgment inputs; and the
+baselines.py baselines baseline-momentum / baseline-bullish).
+Settle a ledger shared with stock-signal with this script, not stock-signal's settle.py:
+only these settled lines carry "source", which compare.py needs.
 The ledger line has the same shape as the stock-signal skill's ledger, plus
 "source_skill" and "module", so both skills can share one ledger and be compared later.
+compare.py summarises readings, agreement and settled results per method.
 
 Log:
     python ledger.py log --ledger ./stock-playbook/ledger.jsonl --module dcf --ticker MU \
@@ -14,6 +19,8 @@ Log:
     --reading is bullish | neutral | bearish versus SPY, decided by the module's fixed
     rule (never by the writer's judgment). It maps to the stock-signal labels
     "Leaning bullish" / "Neutral" / "Leaning bearish".
+    --reading none --reason "<why>" records that the method gave no reading (for example
+    missing data); the line is labelled "No reading" and is never settleable.
 
     settle_after = the reference date plus --horizon NYSE trading days (weekends and the
     regular NYSE full-day holidays are skipped: New Year's Day, MLK Day, Presidents' Day,
@@ -117,8 +124,12 @@ def _read_json(path):
 
 def cmd_log(a):
     reading = a.reading.strip().lower()
-    if reading not in LABEL:
-        raise SystemExit("--reading must be bullish, neutral or bearish")
+    if reading in ("none", "no reading", "no-reading"):
+        reading = "none"
+        if not (a.reason or "").strip():
+            raise SystemExit("--reading none needs --reason (why the method gave no reading)")
+    elif reading not in LABEL:
+        raise SystemExit("--reading must be bullish, neutral, bearish or none")
     if a.horizon <= 0:
         raise SystemExit("--horizon must be positive")
     for name in ("ref_price", "spy_ref_price"):
@@ -127,7 +138,10 @@ def cmd_log(a):
             raise SystemExit(f"--{name.replace('_', '-')} must be a positive finite number")
     detail = json.loads(a.detail) if a.detail else None
     settle_after = add_trading_days(dt.date.fromisoformat(a.ref_date), a.horizon).isoformat() if a.ref_date else None
-    settleable = None not in (a.ref_date, a.ref_price, a.spy_ref_price)
+    settleable = None not in (a.ref_date, a.ref_price, a.spy_ref_price) and reading != "none"
+    summary = {"label": LABEL.get(reading, "No reading"), "reading": reading}
+    if reading == "none":
+        summary["reason"] = a.reason.strip()
     entry = {
         "logged_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "source_skill": "stock-playbook",
@@ -143,7 +157,7 @@ def cmd_log(a):
         "settle_after": settle_after,
         "settleable": settleable,
         "model": a.model,
-        "summary": {"label": LABEL[reading], "reading": reading},
+        "summary": summary,
         "detail": detail,
     }
     print(json.dumps(entry, ensure_ascii=False, indent=2))
@@ -237,6 +251,7 @@ def main():
     l.add_argument("--ref-source")
     l.add_argument("--model")
     l.add_argument("--detail", help="JSON object with the module's key numbers")
+    l.add_argument("--reason", help="required with --reading none: why there is no reading")
     s = sub.add_parser("settle")
     s.add_argument("--ledger", required=True)
     s.add_argument("--prices", required=True)
