@@ -22,9 +22,9 @@ Personal fundamental research notes: earnings analyses, sector overviews and the
 
 ## 技能 / Skill：stock-signal
 
-[`skills/stock-signal/`](skills/stock-signal/SKILL.md) 是一个 Claude 技能：对单只美股请四位独立分析师（基本面、估值、动量、风险）判断相对 SPY 的表现，用固定脚本计票，写出带出处的中英文研报，并记入台账以便日后结算命中率。不给买卖建议、目标价或概率。介绍、成本说明与示例：<https://research.levyquant.ai/stock-signal/index.html>。
+[`skills/stock-signal/`](skills/stock-signal/SKILL.md) 是一个 Claude 技能：对单只美股从四个独立因子（基本面、估值、动量、风险与催化剂）判断相对 SPY 的表现，用固定脚本计票，写出带出处的中英文研报，并记入台账以便日后结算命中率。不给买卖建议、目标价或概率。介绍、成本说明与示例：<https://research.levyquant.ai/stock-signal/index.html>。
 
-A Claude skill that runs four independent analyst perspectives on a US stock versus SPY, tallies their votes with a fixed script, writes a cited note in English and Chinese, and logs each call for later scoring. No buy/sell advice, price targets or probabilities. Overview, costs and an example: <https://research.levyquant.ai/stock-signal/index.html>.
+A Claude skill that runs four independent factor views (fundamentals, valuation, momentum, risk & catalysts) on a US stock versus SPY, tallies their votes with a fixed script, writes a cited note in English and Chinese, and logs each call for later scoring. No buy/sell advice, price targets or probabilities. Overview, costs and an example: <https://research.levyquant.ai/stock-signal/index.html>.
 
 安装 / Install: copy `skills/stock-signal/` to `~/.claude/skills/stock-signal/` (Claude Code), or download the zip from the page above and upload it in your Claude skills settings.
 
@@ -44,7 +44,7 @@ NBIS、AVGO、AMD、GOOGL、NVDA、SNDK、MU；Anthropic 未上市，只做行�
 ```
 coverage/<TICKER>/YYYY-QN_earnings.md   某一季财报分析（季度按公司财年）
 sectors/<sector>/                       行业概览
-skills/stock-signal/                    Claude 技能：多分析师模型观点
+skills/stock-signal/                    Claude 技能：四因子模型观点
 docs/research/index.json                研报目录
 ```
 
