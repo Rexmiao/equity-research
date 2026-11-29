@@ -3,7 +3,7 @@
 Go through this with the user before any note is posted on a website, newsletter or social media. Publishing is their decision; the checklist makes sure it is an informed one.
 
 1. **Label.** The top of the post says it is a model opinion generated from public data, not investment advice, not a recommendation, and not validated by a backtest.
-2. **No advice wording.** No "buy", "sell", "strong buy", price targets, entry or exit levels, or position sizes. Use "the model panel leans bullish / 3 of 4 analysts bullish".
+2. **No advice wording.** No "buy", "sell", "strong buy", price targets, entry or exit levels, or position sizes. Use "the model panel leans bullish / 3 of 4 factors bullish".
 3. **No fake probabilities.** Vote shares and net scores are shown as counts, not as "% chance".
 4. **Sources stay.** Keep the source table so readers can check every figure.
 5. **Date and horizon.** Show the run date, the reference price date and the horizon; views age quickly.
