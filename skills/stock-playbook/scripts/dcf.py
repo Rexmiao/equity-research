@@ -10,6 +10,61 @@ Usage:
     python dcf.py cycle --revenue rev_old.json rev_new.json --item ebit=oi.json \
         --item d_and_a=da.json --item capex=capex.json [--years 10]
     python dcf.py beta --stock MU_daily.csv --bench SPY_daily.csv --months 60
+    python dcf.py auto --facts companyfacts_723125.json --ticker MU --price-date 2026-11-27 \
+        --stock-csv MU_daily.csv --spy-csv SPY_daily.csv --out-json mu_auto.json --out-md mu_auto.md \
+        [--write-input mu_auto_input.json] [--full-history] \
+        [--log ledger.jsonl --spy-ref-price 728.32 --model claude-opus-5-5 --ref-source "..."]
+    (or --cik 723125 [--cache-dir DIR] instead of --facts)
+
+auto ("dcf-auto v1"): builds the value input by fixed rules, with no judgment, from sec.py's
+summary of the companyfacts JSON and the two prices.py CSVs, then runs the value path.
+Point in time: only companyfacts entries filed strictly before --price-date are used (an
+entry filed on the price date may come after that day's close), so an older price date
+uses the quarter that was public then. Money in USD millions, shares in millions.
+    base revenue   TTM revenue (latest 4 consecutive quarters; sec.py's revenue concept)
+    growth         g1 = TTM / prior TTM - 1 (8 consecutive quarters), clipped to [-20%, +50%];
+                   g_t = g1 + (2.5% - g1) (t - 1) / 4, t = 1..5 (year 5 = terminal growth)
+    EBIT margin, D&A %, capex %   equal-weighted means of quarterly item / revenue over the
+                   latest 12 consecutive revenue quarters that have the item (min 4; the latest
+                   quarter must be one of them; fewer than 12 or different quarter sets flagged);
+                   constant for 5 years. The revenue-weighted ratio is reported, not used.
+                   When sec.py's D&A concept is Depreciation alone, D&A = Depreciation +
+                   AmortizationOfIntangibleAssets (flagged); no reading if that amortization
+                   exists but lacks the latest quarter. A TTM spanning more than 366 days
+                   (53-week year) is flagged.
+    tax 21%; change in NWC 10% of incremental revenue; terminal growth 2.5%; mid-year on
+    WACC           CAPM with fixed constants rf 4.5% and ERP 5.0%; beta = the beta subcommand
+                   (adj_close month-ends up to the price date) on 60 monthly returns vs SPY,
+                   else the most available down to 36 (flagged), clipped to [0.8, 2.5]; a
+                   stock CSV that starts too late for 60 months is an input error (exit 2)
+                   unless --full-history says it starts at the listing;
+                   Kd = TTM interest expense / total debt clipped to [rf, rf + 6%], rf + 2% if
+                   not computable (flagged); weights: equity = close x cover-page shares,
+                   debt = total debt at book (proxy for market value)
+    net debt       cash + short-term investments (sec.py's list, incl. DebtSecuritiesCurrent)
+                   + long-term marketable securities (only MarketableSecuritiesNoncurrent /
+                   AvailableForSaleSecuritiesDebtSecuritiesNoncurrent / DebtSecuritiesNoncurrent)
+                   at the latest quarter end, minus sec.py debt_total at that date; an
+                   investment line not reported in the last 730 days counts as 0 (flagged);
+                   one reported in that span but not at the latest quarter end is no reading
+    shares         cover-page dei:EntityCommonStockSharesOutstanding (not diluted)
+    price          the CSV close on --price-date
+    Input errors (exit 2, nothing logged): a CSV is missing, either CSV has no close on the
+    price date, the SPY CSV (or, without --full-history, the stock CSV) starts too late for
+    60 monthly returns, or --log with a price date that is not an NYSE trading day.
+    No reading: the script refuses (exit 3, JSON with "status": "no reading" and "reason")
+    when quarterly revenue is absent (20-F filers), there are fewer than 8 consecutive revenue
+    quarters, operating income / D&A / capex lack the latest quarter, the latest quarter end
+    is after the price date or more than 180 days before it, cash / total debt / cover-page
+    shares or a recently reported investment line are missing or stale, the cover page has
+    more than one share count on a date, beta has fewer than 36 monthly returns in a
+    --full-history CSV, or the value path rejects the inputs. With --log a refusal is logged
+    as reading "none" ("No reading", not settleable) with the reason.
+    Reading: the same +/-15% rule. --log needs --spy-ref-price, checks it and the stock close
+    against the CSVs (tolerance 0.01) and logs both rounded to 4 decimals, as module "dcf"
+    (stock-playbook/dcf, the rule-based DCF of comparison/PLAN.md). The ledger detail carries
+    the rule version, every derived input and the flags. (`value --log`, with judgment
+    inputs, logs as module "dcf-manual" so the two never share a method key.)
 
 value: input JSON (money in one unit, e.g. USD millions; shares in the matching unit,
 e.g. millions, so equity / shares is a per-share figure). Rates are decimals (0.09, not 9).
@@ -684,6 +739,393 @@ def beta(stock_csv, bench_csv, months=60, end=None):
                      "se = sqrt((1 - rho^2) / (n - 2)) x sd_stock / sd_bench (OLS slope standard error)")}
 
 
+# ---------------------------------------------------------------- auto (dcf-auto v1)
+
+AUTO_VERSION = "dcf-auto v1"
+AUTO_RULES = {
+    "rf": 0.045, "erp": 0.05, "tax_rate": 0.21, "nwc_pct_incremental": 0.10, "terminal_growth": 0.025,
+    "years": 5, "growth_clip": [-0.20, 0.50], "ratio_quarters": 12, "min_ratio_quarters": 4,
+    "beta_months": 60, "beta_min_months": 36, "beta_clip": [0.8, 2.5],
+    "cost_of_debt_clip_over_rf": [0.0, 0.06], "cost_of_debt_default_over_rf": 0.02,
+    "max_data_age_days": 180, "mid_year": True, "investment_lookback_days": 730,
+}
+MARKETABLE_LT = ("MarketableSecuritiesNoncurrent", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent",
+                 "DebtSecuritiesNoncurrent")
+AUTO_RULES_TEXT = [
+    "base revenue = TTM revenue (sum of the latest 4 consecutive quarters, sec.py)",
+    "year-1 growth = TTM revenue / prior TTM revenue - 1 (8 consecutive quarters), clipped to [-20%, +50%]; "
+    "g_t = g1 + (2.5% - g1) x (t - 1) / 4 for t = 1..5, so year 5 equals terminal growth",
+    "EBIT margin, D&A %, capex % = equal-weighted means of the quarterly ratios item / revenue over the latest "
+    "12 consecutive revenue quarters that have the item (at least 4, and the latest quarter must be among them; "
+    "fewer than 12 is flagged); held constant for all 5 years; when sec.py's D&A concept is Depreciation alone, "
+    "D&A = Depreciation + AmortizationOfIntangibleAssets (flagged), no reading if that amortization is reported "
+    "but not for the latest quarter; a TTM spanning more than 366 days (53-week year) is flagged",
+    "point in time: only companyfacts entries filed strictly before the price date are used",
+    "tax 21%; change in NWC = 10% of incremental revenue; terminal growth 2.5%; mid-year discounting",
+    "WACC by CAPM: rf 4.5% and ERP 5.0% (fixed constants, not market quotes); beta = dcf.py beta on adj_close "
+    "month-ends ending at the price date, 60 monthly returns vs SPY (fewer down to 36 if 60 are not available, "
+    "flagged; only when the stock CSV starts at the listing, --full-history), clipped to [0.8, 2.5]",
+    "cost of debt = TTM interest expense / total debt, clipped to [rf, rf + 6%]; rf + 2% when it cannot be computed "
+    "(no current TTM interest expense or zero debt), flagged",
+    "weights: equity = close on the price date x cover-page shares; debt = total debt at book value (proxy for "
+    "market value)",
+    "cash = cash and equivalents + short-term investments (sec.py concepts, incl. DebtSecuritiesCurrent) + "
+    "long-term marketable securities (only MarketableSecuritiesNoncurrent / "
+    "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent / DebtSecuritiesNoncurrent), all at the latest quarter "
+    "end; an investment line not reported in the 730 days before that date counts as 0 and is flagged; one "
+    "reported in that span but not at that date means no reading; debt = sec.py debt_total at the latest "
+    "quarter end",
+    "shares = cover-page shares (dei:EntityCommonStockSharesOutstanding), not diluted",
+    "input errors, not logged (exit 2): missing CSV, no close on the price date in either CSV, a CSV too short "
+    "for 60 monthly returns (the stock CSV may be shorter only with --full-history), --log on a day that is not "
+    "an NYSE trading day",
+    "no reading (refused) when: no quarterly revenue (e.g. 20-F filer), fewer than 8 consecutive revenue quarters, "
+    "operating income / D&A / capex missing or not reported for the latest quarter, latest quarter end more than "
+    "180 days before the price date or after it, cash / total debt / cover-page shares or a recently reported "
+    "investment line missing or stale, more than one cover-page share count on the same date, fewer than 36 "
+    "monthly returns for beta (--full-history), or the DCF itself rejects the derived inputs",
+    "reading: base value / close - 1 >= +15% bullish, <= -15% bearish, else neutral",
+]
+
+
+class NoReading(InputError):
+    """dcf.py auto refused: a required input is missing or stale. The ledger records 'no reading'."""
+
+    def __init__(self, reason, partial=None):
+        super().__init__(reason)
+        self.reason = reason
+        self.partial = partial or {}
+
+
+def _auto_series(facts, concept):
+    """Quarterly values {end: val} for a concept name, or for 'A + B' (sum on common quarter ends)."""
+    import sec
+    parts = [c.strip() for c in concept.split(" + ")]
+    maps = []
+    for c in parts:
+        qs, _ = sec.quarters(facts, c)
+        maps.append({q["end"]: q for q in qs})
+    common = set.intersection(*[set(m) for m in maps]) if maps else set()
+    return {e: {"val": sum(m[e]["val"] for m in maps), "filed": max(m[e].get("filed") or "" for m in maps)}
+            for e in common}
+
+
+def _consecutive_back(ends, n):
+    """Walk back from the latest end while quarters are consecutive (75-105 days apart); at most n ends."""
+    ends = sorted(ends)
+    if not ends:
+        return []
+    seq = [ends[-1]]
+    for e in reversed(ends[:-1]):
+        if len(seq) >= n:
+            break
+        gap = (dt.date.fromisoformat(seq[-1]) - dt.date.fromisoformat(e)).days
+        if not 75 <= gap <= 105:
+            break
+        seq.append(e)
+    return seq[::-1]
+
+
+def _cover_shares(facts, latest_end, price_date):
+    node = facts.get("facts", {}).get("dei", {}).get("EntityCommonStockSharesOutstanding")
+    ents = (node or {}).get("units", {}).get("shares") or []
+    ents = [e for e in ents if e.get("filed") and e["filed"] < price_date]
+    if not ents:
+        raise NoReading("cover-page shares (dei:EntityCommonStockSharesOutstanding) missing in companyfacts "
+                        "(multi-class issuers often tag it per class, which companyfacts omits)")
+    last_end = max(e["end"] for e in ents)
+    same = [e for e in ents if e["end"] == last_end]
+    last_filed = max(e.get("filed") or "" for e in same)
+    vals = sorted({e["val"] for e in same if (e.get("filed") or "") == last_filed})
+    if len(vals) > 1:
+        raise NoReading(f"cover page reports {len(vals)} different share counts on {last_end} ({vals}); "
+                        "share classes or a duplicate tag: read the cover page")
+    if last_end < latest_end:
+        raise NoReading(f"cover-page shares are dated {last_end}, before the latest quarter end {latest_end} (stale)")
+    e = next(x for x in same if x["val"] == vals[0])
+    return {"val": float(vals[0]), "end": last_end, "accn": e.get("accn"), "form": e.get("form"), "filed": e.get("filed")}
+
+
+def facts_as_of(facts, price_date):
+    """Copy of companyfacts keeping only entries filed strictly before price_date (an entry
+    filed on the price date may come after that day's close; one without a filed date is
+    dropped). Returns (facts, number of entries dropped)."""
+    out = {k: v for k, v in facts.items() if k != "facts"}
+    out["facts"], dropped = {}, 0
+    for tax, concepts in (facts.get("facts") or {}).items():
+        nt = {}
+        for name, node in (concepts or {}).items():
+            units = {}
+            for u, ents in ((node or {}).get("units") or {}).items():
+                keep = [e for e in ents if e.get("filed") and e["filed"] < price_date]
+                dropped += len(ents) - len(keep)
+                if keep:
+                    units[u] = keep
+            if units:
+                nt[name] = dict(node, units=units)
+        out["facts"][tax] = nt
+    return out, dropped
+
+
+def _first_month(path, end):
+    me = _month_ends(path, end)
+    return min(me) if me else None
+
+
+def _months_back(date, n):
+    y, m = date.year, date.month - n
+    while m < 1:
+        y, m = y - 1, m + 12
+    return f"{y}-{m:02d}"
+
+
+def _auto_investment(facts, concepts, latest, lookback_days, derived=None):
+    """(concept, value, flag) at the latest quarter end; NoReading if reported recently but not then."""
+    import sec
+    c, v = sec.first_available(facts, concepts, lambda n: sec.instant(facts, n, on=latest))
+    if v:
+        return c, v["val"], None
+    c, v = sec.first_available(facts, concepts, lambda n: sec.instant(facts, n))
+    if not v:
+        return None, 0.0, "not reported; counted as 0"
+    age = (dt.date.fromisoformat(latest) - dt.date.fromisoformat(v["end"])).days
+    if 0 <= age <= lookback_days:
+        raise NoReading(f"{c} was reported for {v['end']} but not for the latest quarter end {latest} "
+                        "(the company may have moved the line to another concept); read the balance sheet", derived)
+    return c, 0.0, f"{c} last reported for {v['end']} (more than {lookback_days} days earlier); counted as 0"
+
+
+def auto_inputs(facts, stock_csv, spy_csv, price_date, ticker, full_history=False):
+    """Build a dcf.py value input by the fixed dcf-auto v1 rules. Raises NoReading with the reason,
+    or InputError for an operator error (wrong date, missing or short CSV)."""
+    import sec
+    R = AUTO_RULES
+    flags, derived = [], {"rule_version": AUTO_VERSION, "ticker": ticker, "price_date": price_date}
+    try:
+        P = dt.date.fromisoformat(price_date)
+    except ValueError:
+        raise InputError(f"--price-date must be YYYY-MM-DD, got {price_date!r}")
+    # operator errors first, so a wrong date or file is never recorded as the method's failure
+    for flag, path in (("--stock-csv", stock_csv), ("--spy-csv", spy_csv)):
+        if not os.path.exists(path):
+            raise InputError(f"{flag}: file not found: {path}")
+        if _close_on(path, price_date) is None:
+            raise InputError(f"{flag}: no close on {price_date} in {path} (wrong date, a market holiday, or a stale CSV)")
+    need = _months_back(P, R["beta_months"])
+    first_spy, first_stk = _first_month(spy_csv, price_date), _first_month(stock_csv, price_date)
+    if first_spy is None or first_spy > need:
+        raise InputError(f"--spy-csv starts at {first_spy}; 60 monthly returns need month-ends from {need} "
+                         "(download a longer range with prices.py)")
+    if (first_stk is None or first_stk > need) and not full_history:
+        raise InputError(f"--stock-csv starts at {first_stk}; 60 monthly returns need month-ends from {need}. "
+                         "Download a longer range with prices.py (e.g. --range max); if the CSV already starts at "
+                         "the ticker's listing, pass --full-history")
+    facts, dropped = facts_as_of(facts, price_date)
+    derived["facts_entries_filed_on_or_after_price_date_dropped"] = dropped
+    del sec.WARNINGS[:]
+    s = sec.summary(facts)
+    derived["entity"] = s.get("entity")
+    latest = s.get("latest_quarter_end")
+    if not latest:
+        raise NoReading("no quarterly revenue in companyfacts" + (f" ({s['note']})" if s.get("note") else ""), derived)
+    derived["latest_quarter_end"] = latest
+    age = (P - dt.date.fromisoformat(latest)).days
+    if age < 0:
+        raise NoReading(f"latest quarter end {latest} is after the price date {price_date}", derived)
+    if age > R["max_data_age_days"]:
+        raise NoReading(f"latest quarter end {latest} is {age} days before the price date (> {R['max_data_age_days']}): stale", derived)
+    flows = s["flows"]
+    for key in ("revenue", "operating_income", "d_and_a", "capex"):
+        if key not in flows:
+            why = s.get("stale", {}).get(key)
+            raise NoReading(f"{key} missing in companyfacts" + (f" ({why})" if why else ""), derived)
+    # revenue window
+    rev_concept = flows["revenue"]["concept"]
+    rev = _auto_series(facts, rev_concept)
+    window = _consecutive_back([e for e in rev if e <= latest], R["ratio_quarters"])
+    if len(window) < 8:
+        raise NoReading(f"only {len(window)} consecutive revenue quarters ({rev_concept}); year-1 growth needs 8", derived)
+    ttm_v = sum(rev[e]["val"] for e in window[-4:])
+    prior_v = sum(rev[e]["val"] for e in window[-8:-4])
+    if prior_v <= 0 or ttm_v <= 0:
+        raise NoReading(f"TTM revenue {ttm_v} or prior TTM revenue {prior_v} is not positive", derived)
+    D = dt.date.fromisoformat
+    for lab, a_, b_ in (("TTM", -5, -1), ("prior TTM", -9, -5)):
+        if len(window) >= -a_:
+            span = (D(window[b_]) - D(window[a_])).days
+            if span > 366:
+                flags.append(f"{lab} revenue covers {span} days ({window[a_]}..{window[b_]} quarter ends): a 53-week "
+                             "year, so it is about 2% larger than 52 weeks")
+    g1_raw = ttm_v / prior_v - 1
+    lo, hi = R["growth_clip"]
+    g1 = min(max(g1_raw, lo), hi)
+    if g1 != g1_raw:
+        flags.append(f"year-1 growth {g1_raw:.2%} clipped to {g1:.2%}")
+    gT, n = R["terminal_growth"], R["years"]
+    growth = [g1 + (gT - g1) * (t - 1) / (n - 1) for t in range(1, n + 1)]
+    derived.update({"revenue_concept": rev_concept, "ttm_revenue_quarters": window[-4:], "ttm_revenue": ttm_v,
+                    "prior_ttm_revenue_quarters": window[-8:-4], "prior_ttm_revenue": prior_v,
+                    "year1_growth_raw": g1_raw, "year1_growth": g1, "growth_path": growth})
+    # ratios
+    concepts = {k: flows[k]["concept"] for k in ("operating_income", "d_and_a", "capex")}
+    if concepts["d_and_a"] == "Depreciation":
+        # sec.py accepts plain Depreciation as a D&A total; EBIT is after intangible amortization, so add it back
+        am = _auto_series(facts, "AmortizationOfIntangibleAssets")
+        intang = (s["balance"].get("intangibles_ex_goodwill") or {}).get("val")
+        if latest in am:
+            concepts["d_and_a"] = "Depreciation + AmortizationOfIntangibleAssets"
+            flags.append("D&A: sec.py's concept is Depreciation alone; used Depreciation + AmortizationOfIntangibleAssets")
+        elif am or intang:
+            raise NoReading(f"D&A concept is Depreciation only and AmortizationOfIntangibleAssets has no value for "
+                            f"the latest quarter {latest}" + (f" (intangibles {intang:,.0f} on the balance sheet)" if intang else "")
+                            + "; read the cash-flow statement", derived)
+        else:
+            flags.append("D&A: Depreciation only (no intangible amortization or intangible assets reported)")
+    ratios, used_sets = {}, {}
+    for key, name in (("operating_income", "ebit_margin"), ("d_and_a", "da_pct"), ("capex", "capex_pct")):
+        concept = concepts[key]
+        ser = _auto_series(facts, concept)
+        used = [e for e in window if e in ser]
+        if latest not in used:
+            raise NoReading(f"{key} ({concept}) has no value for the latest quarter {latest}", derived)
+        if len(used) < R["min_ratio_quarters"]:
+            raise NoReading(f"{key} ({concept}) has only {len(used)} quarters in the window; need {R['min_ratio_quarters']}", derived)
+        q = [ser[e]["val"] / rev[e]["val"] for e in used]
+        ratios[name] = statistics.fmean(q)
+        used_sets[name] = tuple(used)
+        derived[name] = {"concept": concept, "value": ratios[name], "quarters_used": len(used),
+                         "first_quarter": used[0], "last_quarter": used[-1],
+                         "revenue_weighted": sum(ser[e]["val"] for e in used) / sum(rev[e]["val"] for e in used),
+                         "quarterly_ratios": dict(zip(used, q))}
+        if len(used) < R["ratio_quarters"]:
+            flags.append(f"{name}: averaged over {len(used)} quarters, fewer than {R['ratio_quarters']}")
+    if len(set(used_sets.values())) > 1:
+        flags.append("EBIT margin, D&A % and capex % were averaged over different quarters (" +
+                     ", ".join(f"{k} {len(v)}" for k, v in used_sets.items()) + ")")
+    # balance sheet
+    b = s["balance"]
+    if "cash" not in b or b["cash"]["end"] != latest:
+        why = s.get("stale", {}).get("cash") or (f"at {b['cash']['end']}" if "cash" in b else "missing")
+        raise NoReading(f"cash not available at the latest quarter end {latest} ({why})", derived)
+    if "debt_total" not in b or b["debt_total"].get("end") != latest:
+        raise NoReading(f"total debt (sec.py debt_total) not available at the latest quarter end {latest}; "
+                        "read the balance sheet", derived)
+    cash_parts, cash_concepts = {"cash": b["cash"]["val"]}, {}
+    lt_other = b.get("long_term_investments")
+    for key, cands in (("short_term_investments", sec.INSTANT["short_term_investments"]),
+                       ("long_term_investments", list(MARKETABLE_LT))):
+        c, val, note = _auto_investment(facts, cands, latest, R["investment_lookback_days"], derived)
+        if note:
+            flags.append(f"{key}: {note}")
+        else:
+            cash_parts[key], cash_concepts[key] = val, c
+    if lt_other and lt_other.get("concept") not in MARKETABLE_LT and lt_other.get("end") == latest:
+        flags.append(f"long_term_investments: {lt_other['concept']} {lt_other['val']:,.0f} is not a marketable-securities "
+                     "concept; not counted")
+    debt = b["debt_total"]
+    if debt.get("note"):
+        flags.append(f"debt_total: {debt.get('how') or debt.get('concept')}; {debt['note']}")
+    shares = _cover_shares(facts, latest, price_date)
+    close = round(_close_on(stock_csv, price_date), 4)  # CSV floats like 646.9500122; the ledger keeps 4 decimals
+    # beta
+    bt, last_err = None, None
+    for m in range(R["beta_months"], R["beta_min_months"] - 1, -1):
+        try:
+            bt = beta(stock_csv, spy_csv, m, end=price_date)
+            break
+        except InputError as e:
+            last_err = e
+    if bt is None:
+        raise NoReading(f"beta needs at least {R['beta_min_months']} monthly returns vs SPY ({last_err})", derived)
+    if bt["months"] < R["beta_months"]:
+        flags.append(f"beta from {bt['months']} monthly returns, fewer than {R['beta_months']}")
+    blo, bhi = R["beta_clip"]
+    beta_used = min(max(bt["beta"], blo), bhi)
+    if beta_used != bt["beta"]:
+        flags.append(f"beta {bt['beta']:.3f} clipped to {beta_used}")
+    # cost of debt
+    rf = R["rf"]
+    ie = flows.get("interest_expense", {}).get("ttm") if "interest_expense" in flows else None
+    kd_raw = None
+    if ie and ie.get("end") == latest and debt["val"] > 0 and ie["val"] > 0:
+        kd_raw = ie["val"] / debt["val"]
+        klo, khi = (rf + x for x in R["cost_of_debt_clip_over_rf"])
+        kd = min(max(kd_raw, klo), khi)
+        if kd != kd_raw:
+            flags.append(f"cost of debt {kd_raw:.2%} (TTM interest / debt) clipped to {kd:.2%}")
+    else:
+        kd = rf + R["cost_of_debt_default_over_rf"]
+        flags.append(f"cost of debt not computable (TTM interest expense {'missing' if not ie else ie.get('val')}, "
+                     f"debt {debt['val']}); used rf + 2% = {kd:.2%}")
+    M = 1e6
+    shares_m = shares["val"] / M
+    equity_mv = close * shares_m
+    debt_m = debt["val"] / M
+    cash_m = sum(cash_parts.values()) / M
+    cfg = {"ticker": ticker, "price": close, "price_date": price_date,
+           "units": {"money": "USD millions", "shares": "millions"}, "case_name": "dcf-auto v1",
+           "base_revenue": ttm_v / M, "base_revenue_label": f"TTM {window[-4]}..{window[-1]} quarter ends ({rev_concept})",
+           "growth": growth, "ebit_margin": ratios["ebit_margin"], "da_pct": ratios["da_pct"],
+           "capex_pct": ratios["capex_pct"], "nwc_pct_incremental": R["nwc_pct_incremental"],
+           "tax_rate": R["tax_rate"], "terminal_growth": gT, "mid_year": R["mid_year"],
+           "capm": {"rf": rf, "beta": beta_used, "erp": R["erp"], "cost_of_debt": kd,
+                    "equity_value": equity_mv, "debt_value": debt_m},
+           "cash": cash_m, "debt": debt_m, "diluted_shares": shares_m}
+    derived.update({
+        "price_close": close, "price_csv": os.path.abspath(stock_csv),
+        "beta": {"raw": bt["beta"], "used": beta_used, "months": bt["months"], "standard_error": bt["beta_standard_error"],
+                 "first_month_end": bt["first_month_end"], "last_month_end": bt["last_month_end"]},
+        "cost_of_debt": {"ttm_interest_expense": ie.get("val") if ie else None, "interest_concept":
+                         flows.get("interest_expense", {}).get("concept"), "raw": kd_raw, "used": kd},
+        "cash_parts_usd": cash_parts, "cash_concepts": {"cash": b["cash"]["concept"], **cash_concepts}, "cash_usd_m": cash_m,
+        "debt": {"usd_m": debt_m, "concept": debt.get("concept"), "how": debt.get("how"), "end": debt.get("end")},
+        "shares": {"millions": shares_m, **{k: shares[k] for k in ("end", "accn", "form", "filed")}},
+        "equity_market_value_usd_m": equity_mv, "weight_debt": debt_m / (equity_mv + debt_m),
+        "constants": {k: R[k] for k in ("rf", "erp", "tax_rate", "nwc_pct_incremental", "terminal_growth")},
+    })
+    return cfg, {"rule_version": AUTO_VERSION, "rules": AUTO_RULES_TEXT, "derived": derived, "flags": flags,
+                 "sec_warnings": list(s.get("warnings") or []), "check_reminder": s.get("check_reminder")}
+
+
+def run_auto(facts, stock_csv, spy_csv, price_date, ticker, full_history=False):
+    cfg, info = auto_inputs(facts, stock_csv, spy_csv, price_date, ticker, full_history)
+    try:
+        res = run(cfg)
+    except InputError as e:
+        raise NoReading(f"the DCF rejected the derived inputs: {e}", info["derived"])
+    res["auto"] = info
+    res["auto_input"] = cfg
+    res["status"] = "reading"
+    res["ledger_reading"]["rule_version"] = AUTO_VERSION
+    return res
+
+
+def auto_markdown(res):
+    a = res["auto"]
+    d = a["derived"]
+    L = [f"# dcf-auto: {res.get('ticker')} ({a['rule_version']}, price date {res.get('price_date')})", "",
+         "All inputs below were set by fixed rules, not chosen for this company.", "", "Rules:", ""]
+    L += [f"- {r}" for r in a["rules"]]
+    L += ["", "| Derived input | Value |", "| --- | --- |",
+          f"| Latest quarter end | {d['latest_quarter_end']} |",
+          f"| TTM revenue / prior TTM (USD m) | {_fm(d['ttm_revenue'] / 1e6)} / {_fm(d['prior_ttm_revenue'] / 1e6)} |",
+          f"| Year-1 growth raw / used | {_fp(d['year1_growth_raw'], 2)} / {_fp(d['year1_growth'], 2)} |",
+          f"| Growth path | {', '.join(_fp(g, 2) for g in d['growth_path'])} |"]
+    for k, lab in (("ebit_margin", "EBIT margin"), ("da_pct", "D&A % of revenue"), ("capex_pct", "Capex % of revenue")):
+        x = d[k]
+        L.append(f"| {lab} ({x['quarters_used']} quarters {x['first_quarter']}..{x['last_quarter']}) | {_fp(x['value'], 2)} "
+                 f"(revenue-weighted {_fp(x['revenue_weighted'], 2)}) |")
+    bt, kd = d["beta"], d["cost_of_debt"]
+    L += [f"| Beta raw / used ({bt['months']} months) | {bt['raw']:.3f} / {bt['used']:.3f} |",
+          f"| Cost of debt raw / used | {_fp(kd['raw'], 2)} / {_fp(kd['used'], 2)} |",
+          f"| Cash + investments (USD m) | {_fm(d['cash_usd_m'])} |", f"| Total debt (USD m) | {_fm(d['debt']['usd_m'])} |",
+          f"| Cover-page shares (m, {d['shares']['end']}) | {_fm(d['shares']['millions'])} |",
+          f"| Close on price date | {_fm(d['price_close'], 2)} |", ""]
+    if a["flags"]:
+        L += ["Flags:", ""] + [f"- {f}" for f in a["flags"]] + [""]
+    return "\n".join(L) + "\n" + to_markdown(res)
+
+
 # ---------------------------------------------------------------- output
 
 def _fm(x, nd=None):
@@ -817,7 +1259,33 @@ def _close_on(path, date):
     return None
 
 
-def log_reading(res, a):
+LEDGER_MODULE = {"auto": "dcf", "value": "dcf-manual"}  # stock-playbook/dcf is the rule-based method (PLAN.md)
+
+
+def _ledger_cmd(a, ticker, reading, ref_date, ref_price, spy_ref_price, detail, reason=None):
+    here = os.path.dirname(os.path.abspath(__file__))
+    module = LEDGER_MODULE["auto" if a.cmd == "auto" else "value"]
+    cmd = [sys.executable, os.path.join(here, "ledger.py"), "log", "--ledger", a.log, "--module", module,
+           "--ticker", ticker or "", "--reading", reading, "--horizon", str(a.horizon), "--detail", json.dumps(detail)]
+    for flag, v in (("--ref-date", ref_date), ("--ref-price", ref_price), ("--spy-ref-price", spy_ref_price),
+                    ("--reason", reason), ("--ref-source", a.ref_source), ("--model", a.model)):
+        if v is not None:
+            cmd += [flag, str(v)]
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    if p.returncode != 0:
+        raise InputError(f"ledger.py failed: {p.stderr.strip()}")
+    return json.loads(p.stdout)
+
+
+def log_no_reading(err, a):
+    """dcf.py auto --log after a refusal: record 'no reading' with the reason (not settleable)."""
+    close = _close_on(a.stock_csv, a.price_date)  # both closes were checked before the run
+    detail = {"rule_version": AUTO_VERSION, "status": "no reading", "reason": err.reason, "derived": err.partial}
+    return _ledger_cmd(a, a.ticker, "none", a.price_date, round(close, 4), round(a.spy_ref_price, 4), detail,
+                       reason=err.reason)
+
+
+def log_reading(res, a, extra=None):
     lr = res["ledger_reading"]
     if lr["reading"] is None:
         raise InputError("--log needs a price in the input")
@@ -841,19 +1309,89 @@ def log_reading(res, a):
               "terminal_growth": b["base"]["terminal_growth"],
               "reverse_dcf_growth": b["reverse_dcf"].get("implied_constant_growth"), "caveat": caveat(a.horizon),
               "reference_closes_checked": checked}
-    here = os.path.dirname(os.path.abspath(__file__))
-    cmd = [sys.executable, os.path.join(here, "ledger.py"), "log", "--ledger", a.log, "--module", "dcf",
-           "--ticker", res.get("ticker") or "", "--reading", lr["reading"], "--horizon", str(a.horizon),
-           "--ref-date", res["price_date"], "--ref-price", str(res["price"]), "--spy-ref-price", str(a.spy_ref_price),
-           "--detail", json.dumps(detail)]
-    if a.ref_source:
-        cmd += ["--ref-source", a.ref_source]
-    if a.model:
-        cmd += ["--model", a.model]
-    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
-    if p.returncode != 0:
-        raise InputError(f"ledger.py failed: {p.stderr.strip()}")
-    return json.loads(p.stdout)
+    if extra:
+        detail.update(extra)
+    return _ledger_cmd(a, res.get("ticker"), lr["reading"], res["price_date"], res["price"], round(a.spy_ref_price, 4),
+                       detail)
+
+
+def _emit(res, a):
+    text = json.dumps(res, ensure_ascii=False, indent=2)
+    if getattr(a, "out", None):
+        with open(a.out, "w", encoding="utf-8") as f:
+            f.write(text)
+    print(text)
+
+
+def _main_auto(a):
+    """Exit 0 with a reading, 3 with 'no reading' (reason in the JSON), 2 on bad arguments."""
+    for flag, path in (("--stock-csv", a.stock_csv), ("--spy-csv", a.spy_csv)):
+        if not os.path.exists(path):
+            raise InputError(f"{flag}: file not found: {path}")
+    if a.log:
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import ledger
+        try:
+            pd_ = dt.date.fromisoformat(a.price_date)
+        except ValueError:
+            raise InputError(f"--price-date must be YYYY-MM-DD, got {a.price_date!r}")
+        if not ledger.is_trading_day(pd_):
+            raise InputError(f"--log: {a.price_date} is not an NYSE trading day (ledger.py calendar); nothing logged")
+        if a.spy_ref_price is None:
+            raise InputError("--log needs --spy-ref-price (the round's SPY reference close, checked against --spy-csv)")
+        spy = _close_on(a.spy_csv, a.price_date)
+        if spy is None:
+            raise InputError(f"--spy-csv: no close on {a.price_date} in {a.spy_csv}")
+        if abs(spy - a.spy_ref_price) > 0.01:
+            raise InputError(f"--spy-ref-price {a.spy_ref_price} does not match the SPY CSV close {spy:.4f} on "
+                             f"{a.price_date} (tolerance 0.01)")
+    if a.facts:
+        with open(a.facts, encoding="utf-8-sig") as f:
+            facts = json.load(f)
+        facts_src = os.path.abspath(a.facts)
+    else:
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import sec
+        facts, url, mode = sec.fetch_facts(a.cik, a.cache_dir)
+        facts_src = f"{url} ({mode})"
+    try:
+        res = run_auto(facts, a.stock_csv, a.spy_csv, a.price_date, a.ticker.upper(), a.full_history)
+    except NoReading as e:
+        out = {"ticker": a.ticker.upper(), "price_date": a.price_date, "status": "no reading",
+               "rule_version": AUTO_VERSION, "reason": e.reason, "derived_before_refusal": e.partial,
+               "facts_source": facts_src}
+        if a.log:
+            out["ledger_entry"] = log_no_reading(e, a)
+        _emit(out, a)
+        if a.out_md:
+            with open(a.out_md, "w", encoding="utf-8") as f:
+                f.write(f"# dcf-auto: {out['ticker']} ({AUTO_VERSION}, price date {a.price_date})\n\n"
+                        f"No reading: {e.reason}\n")
+        return 3
+    res["facts_source"] = facts_src
+    if a.write_input:
+        with open(a.write_input, "w", encoding="utf-8") as f:
+            json.dump(res["auto_input"], f, ensure_ascii=False, indent=2)
+        res["input_written"] = a.write_input
+    if a.out_md:
+        with open(a.out_md, "w", encoding="utf-8") as f:
+            f.write(auto_markdown(res))
+        res["markdown_written"] = a.out_md
+    if a.log:
+        d = res["auto"]["derived"]
+        extra = {"rule_version": AUTO_VERSION, "flags": res["auto"]["flags"],
+                 "derived_inputs": {k: v for k, v in res["auto_input"].items() if k not in ("units", "case_name")},
+                 "latest_quarter_end": d["latest_quarter_end"], "year1_growth_raw": d["year1_growth_raw"],
+                 "beta": d["beta"], "cost_of_debt": d["cost_of_debt"],
+                 "ratio_windows": {k: {x: d[k][x] for x in ("concept", "quarters_used", "first_quarter", "last_quarter")}
+                                   for k in ("ebit_margin", "da_pct", "capex_pct")}}
+        res["ledger_entry"] = log_reading(res, a, extra)
+    _emit(res, a)
+    return 0
 
 
 def main(argv=None):
@@ -889,8 +1427,31 @@ def main(argv=None):
     bt.add_argument("--months", type=int, default=60)
     bt.add_argument("--end", default=None)
     bt.add_argument("--out", "--out-json", dest="out")
+    au = sub.add_parser("auto", help="DCF with every input set by the fixed dcf-auto v1 rules")
+    src = au.add_mutually_exclusive_group(required=True)
+    src.add_argument("--facts", help="companyfacts JSON (as saved by sec.py --cache-dir)")
+    src.add_argument("--cik", type=int, help="fetch companyfacts through sec.py (reuses --cache-dir if present)")
+    au.add_argument("--cache-dir", default=None)
+    au.add_argument("--ticker", required=True)
+    au.add_argument("--price-date", required=True, help="reference close date (YYYY-MM-DD)")
+    au.add_argument("--stock-csv", required=True, help="prices.py CSV for the ticker (close and beta)")
+    au.add_argument("--spy-csv", required=True, help="prices.py CSV for SPY (beta and the SPY reference close)")
+    au.add_argument("--out", "--out-json", dest="out")
+    au.add_argument("--out-md")
+    au.add_argument("--write-input", help="also write the derived dcf.py value input JSON here")
+    au.add_argument("--log", metavar="LEDGER", help="log the reading (or 'no reading' with the reason) via ledger.py")
+    au.add_argument("--spy-ref-price", type=float, help="required with --log: the round's SPY reference close "
+                    "(checked against --spy-csv within 0.01)")
+    au.add_argument("--full-history", action="store_true",
+                    help="the stock CSV starts at the ticker's listing, so a beta on fewer than 60 months is the most "
+                         "there is (otherwise a short CSV is an input error)")
+    au.add_argument("--ref-source")
+    au.add_argument("--model")
+    au.add_argument("--horizon", type=int, default=20)
     a = p.parse_args(argv)
     try:
+        if a.cmd == "auto":
+            return _main_auto(a)
         if a.cmd == "value":
             with open(a.input, encoding="utf-8-sig") as f:
                 cfg = json.load(f)
