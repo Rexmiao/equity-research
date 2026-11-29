@@ -60,9 +60,9 @@ DA_COMPONENTS = (["OtherDepreciationAndAmortization", "Depreciation"], ["Amortiz
 INSTANT = {
     "cash": ["CashAndCashEquivalentsAtCarryingValue"],
     "short_term_investments": ["ShortTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
-                               "MarketableSecuritiesCurrent"],
+                               "MarketableSecuritiesCurrent", "DebtSecuritiesCurrent"],
     "long_term_investments": ["LongTermInvestments", "MarketableSecuritiesNoncurrent",
-                              "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent"],
+                              "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "DebtSecuritiesNoncurrent"],
     "debt_noncurrent": ["LongTermDebtNoncurrent"],
     "debt_current": ["LongTermDebtCurrent", "DebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"],
     "commercial_paper": ["CommercialPaper"],
@@ -353,7 +353,7 @@ def summary(facts):
         b["debt_total"] = debt
     else:
         out["missing"].append("debt_total")
-    if b.get("goodwill", {}).get("end") == latest_end and b.get("intangibles_ex_goodwill", {}).get("end") == latest_end:
+    if latest_end and b.get("goodwill", {}).get("end") == latest_end and b.get("intangibles_ex_goodwill", {}).get("end") == latest_end:
         b["goodwill_and_intangibles"] = {"val": b["goodwill"]["val"] + b["intangibles_ex_goodwill"]["val"], "end": latest_end,
                                          "how": "Calculation: goodwill + intangibles excluding goodwill"}
     forms = {e.get("form") for t in facts.get("facts", {}).values() for c in t.values()
