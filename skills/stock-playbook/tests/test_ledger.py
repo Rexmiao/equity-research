@@ -73,6 +73,20 @@ class Cli(unittest.TestCase):
                                              "neutral", "--ref-price", "-1").returncode, 0)
             self.assertFalse(os.path.exists(lp))
 
+    def test_no_reading_line_is_not_settleable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lp = os.path.join(tmp, "l.jsonl")
+            r = self.run_cli("log", "--ledger", lp, "--module", "dcf", "--ticker", "A", "--reading", "none")
+            self.assertNotEqual(r.returncode, 0)  # --reason is required
+            self.assertFalse(os.path.exists(lp))
+            r = self.run_cli("log", "--ledger", lp, "--module", "dcf", "--ticker", "A", "--reading", "none",
+                             "--reason", "no quarterly XBRL", "--ref-date", "2026-11-27", "--ref-price", "10",
+                             "--spy-ref-price", "500")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            e = json.loads(r.stdout)
+            self.assertEqual(e["summary"], {"label": "No reading", "reading": "none", "reason": "no quarterly XBRL"})
+            self.assertFalse(e["settleable"])
+
 
 if __name__ == "__main__":
     unittest.main()
