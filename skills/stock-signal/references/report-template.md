@@ -1,6 +1,6 @@
 # Report templates
 
-Fill in from the fact sheet, the analyst JSON and the output of `aggregate.py`. Keep tables plain Markdown (no HTML) so the note renders anywhere. Show votes as counts (`votes_text`), not as decimals or percentages.
+Fill in from the fact sheet, the factor JSON and the output of `aggregate.py`. Keep tables plain Markdown (no HTML) so the note renders anywhere. Show votes as counts (`votes_text`), not as decimals or percentages.
 
 ## English
 
@@ -11,10 +11,10 @@ Fill in from the fact sheet, the analyst JSON and the output of `aggregate.py`. 
 
 **Panel: {LABEL} versus SPY** — {VOTES_TEXT}.
 Reference closes on {REF_DATE}: {TICKER} {REF_PRICE}, SPY {SPY_REF_PRICE} ({REF_SOURCE}). Can be settled after {SETTLE_AFTER}. Model: {MODEL}.
-{ONE_SESSION_NOTE — include only if the analysts ran in one session: "The four analysts were written in one session, so they are less independent than separate runs."}
+{ONE_SESSION_NOTE — include only if the factors ran in one session: "The four factors were written in one session, so they are less independent than separate runs."}
 
 ## Votes
-| Analyst | View vs SPY | Strongest points | Would change the view |
+| Factor | View vs SPY | Strongest points | Would change the view |
 | --- | --- | --- | --- |
 | Fundamentals | ... | ... [S#] | ... |
 | Valuation | ... | ... | ... |
@@ -22,7 +22,7 @@ Reference closes on {REF_DATE}: {TICKER} {REF_PRICE}, SPY {SPY_REF_PRICE} ({REF_
 | Risk & catalysts | ... | ... | ... |
 
 ## Where they agree and disagree
-Two to four sentences. Attribute each point to the analysts who made it; do not claim agreement that is not in their outputs.
+Two to four sentences. Attribute each point to the factors that made it; do not claim agreement that is not in their outputs.
 
 ## Key dates inside the horizon
 | Date | Event | Source |
@@ -45,16 +45,16 @@ If reference closes are unavailable, replace the reference line with "Reference 
 ## 中文
 
 ```markdown
-# {TICKER}｜模型分析小组相对 SPY 的观点（{REF_DATE} 起 {HORIZON} 个交易日）
+# {TICKER}｜四因子模型相对 SPY 的观点（{REF_DATE} 起 {HORIZON} 个交易日）
 
 > 基于公开资料生成的模型观点（stock-signal 技能），不是投资建议，也不是买入或卖出的推荐。票数不是概率，这一方法也尚未经过回测验证。
 
-**小组结论：相对 SPY {LABEL_ZH}** — {VOTES_TEXT_ZH}。
+**四因子结论：相对 SPY {LABEL_ZH}** — {VOTES_TEXT_ZH}。
 {REF_DATE} 参考收盘价：{TICKER} {REF_PRICE}，SPY {SPY_REF_PRICE}（{REF_SOURCE}）。{SETTLE_AFTER} 之后可结算。模型：{MODEL}。
-{仅当分析师在同一会话中依次写成时加上：“四位分析师在同一会话中依次写成，独立性弱于分开运行。”}
+{仅当四个因子在同一会话中依次写成时加上：“四个因子在同一会话中依次写成，独立性弱于分开运行。”}
 
 ## 投票
-| 分析师 | 相对 SPY 的观点 | 最主要的理由 | 什么情况会改变观点 |
+| 因子 | 相对 SPY 的观点 | 最主要的理由 | 什么情况会改变观点 |
 | --- | --- | --- | --- |
 | 基本面 | ... | ... [S#] | ... |
 | 估值 | ... | ... | ... |
@@ -62,7 +62,7 @@ If reference closes are unavailable, replace the reference line with "Reference 
 | 风险与催化剂 | ... | ... | ... |
 
 ## 共识与分歧
-两到四句话；每个观点注明是哪几位分析师提出的，不要写出分析师输出里没有的“共识”。
+两到四句话；每个观点注明来自哪几个因子，不要写出因子输出里没有的“共识”。
 
 ## 期限内的关键日期
 | 日期 | 事件 | 来源 |
@@ -71,13 +71,13 @@ If reference closes are unavailable, replace the reference line with "Reference 
 一段话：现有证据是否支持。
 
 ## 未能核实的资料
-分析师需要但没能核实的事实。
+因子判断需要但没能核实的事实。
 
 ## 来源
 （复制事实表的来源表）
 
 ## 说明
-本文由语言模型分析小组于 {RUN_DATE} 根据公开资料生成，数字可能有误，请以原始资料为准。本文不是个人理财建议。在积累足够多的结算记录之前，过去的模型观点不能可靠地说明未来收益。
+本文由语言模型按四个因子于 {RUN_DATE} 根据公开资料生成，数字可能有误，请以原始资料为准。本文不是个人理财建议。在积累足够多的结算记录之前，过去的模型观点不能可靠地说明未来收益。
 ```
 
 如果没有参考收盘价，把参考价那一行换成：“没有可核实的参考收盘价，本次观点无法结算。”
