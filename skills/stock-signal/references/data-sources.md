@@ -14,7 +14,7 @@ Use whatever tools the session has. Prefer primary sources; mark everything else
    - If the session has a market-data tool or skill (for example a broker's read-only quote tool), use it and cite it.
    - Otherwise use a public quote page you can cite (exchange or a major financial site), and record the exact date of the close.
    - Never take a price from memory.
-4. **News and third-party estimates** — consensus, analyst commentary, industry data. Always label as third-party, and name the outlet and date.
+4. **News and third-party estimates** — consensus, sell-side analyst commentary, industry data. Always label as third-party, and name the outlet and date.
 
 ## Citation format in the fact sheet
 
