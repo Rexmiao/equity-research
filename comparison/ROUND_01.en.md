@@ -2,7 +2,7 @@
 
 > **模型观点、未经验证、非投资建议 / Model view · unvalidated · not investment advice**
 
-Local research record, not public. Plan: `comparison/PLAN.md`. 中文：`ROUND_01.md`.
+Published 2026-11-29 with the user's consent. Plan: `comparison/PLAN.md`. 中文：`ROUND_01.md`.
 
 | Item | Value |
 | --- | --- |
