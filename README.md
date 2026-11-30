@@ -62,6 +62,38 @@ Data is sourced, and arithmetic is done by stdlib-only Python scripts. Every out
 
 安装 / Install: copy `skills/stock-playbook/` to `~/.claude/skills/stock-playbook/` (Claude Code), or zip the folder and upload it in your Claude skills settings. Tests: `python -m unittest discover -s skills/stock-playbook/tests`.
 
+## 方法对比 / Method comparison
+
+> **模型观点、未经验证、非投资建议 / Model views, unvalidated, not investment advice.**
+
+这一节比较五种判断"个股未来 20 个交易日是否跑赢 SPY"的方法：
+
+1. stock-signal 四因子；
+2. 规则化 DCF；
+3. 多因子排名；
+4. 基准：一个月动量；
+5. 基准：永远偏多。
+
+分两条线：
+
+- **历史回测**（只适用于多因子排名）：34 只大盘科技股，2012 年起，看不出区分能力。
+- **往后实测**：第 1 轮参考 2026-11-27 收盘，2026-12-28 收盘后结算。
+
+Five ways of calling a stock against SPY over 20 trading days are compared on two lines:
+
+- **Historical backtest** (factor rank only): no separation was found on 34 large-cap tech names since 2012.
+- **Forward test**: round 1 uses the 2026-11-27 closes and settles after 2026-12-28.
+
+| 文件 / File | 内容 / Contents |
+| --- | --- |
+| [comparison/REPORT_2026-11.md](comparison/REPORT_2026-11.md) · [English](comparison/REPORT_2026-11.en.md) | 对比研报与四张图 / Report with four charts |
+| [comparison/PLAN.md](comparison/PLAN.md) | 开跑前定下的规则 / Rules fixed before the start |
+| [comparison/ROUND_01.md](comparison/ROUND_01.md) · [English](comparison/ROUND_01.en.md) | 第 1 轮结论 / Round 1 readings |
+| [comparison/BACKTEST_factor-rank.md](comparison/BACKTEST_factor-rank.md) · [English](comparison/BACKTEST_factor-rank.en.md) | 多因子排名回测 / Factor-rank backtest |
+| [signals/](signals/) | 7 只股票的 stock-signal 研报与台账 / stock-signal notes and the ledger |
+
+原始行情和 SEC 原始数据不在仓库里，可以用技能里的脚本重新下载。Raw price data and SEC caches are not in the repository; the skills' scripts can download them again.
+
 ## 写作规则
 
 - **来源**：每份研报末尾列出来源（链接、文件期间、检索日期）。
