@@ -1,0 +1,197 @@
+{
+  "fig1": [
+    {
+      "universe": "34 large-cap tech names",
+      "method": "factor-rank",
+      "hits": 1820,
+      "scored": 3778,
+      "rate": 0.4817
+    },
+    {
+      "universe": "34 large-cap tech names",
+      "method": "baseline-momentum",
+      "hits": 1385,
+      "scored": 2753,
+      "rate": 0.5031
+    },
+    {
+      "universe": "34 large-cap tech names",
+      "method": "baseline-bullish",
+      "hits": 3220,
+      "scored": 6013,
+      "rate": 0.5355
+    },
+    {
+      "universe": "7 covered names (5+ with data)",
+      "method": "factor-rank",
+      "hits": 192,
+      "scored": 424,
+      "rate": 0.4528
+    },
+    {
+      "universe": "7 covered names (5+ with data)",
+      "method": "baseline-momentum",
+      "hits": 278,
+      "scored": 539,
+      "rate": 0.5158
+    },
+    {
+      "universe": "7 covered names (5+ with data)",
+      "method": "baseline-bullish",
+      "hits": 543,
+      "scored": 983,
+      "rate": 0.5524
+    }
+  ],
+  "fig2": {
+    "factor-rank": {
+      "n_dates": 187,
+      "final_cum_pp": -50.23,
+      "mean_pp": -0.269
+    },
+    "baseline-momentum": {
+      "n_dates": 174,
+      "final_cum_pp": 4.44,
+      "mean_pp": 0.025
+    }
+  },
+  "fig3": [
+    {
+      "year": "2012",
+      "mean_spread_pp": 0.669,
+      "t": 0.678,
+      "dates": 13
+    },
+    {
+      "year": "2013",
+      "mean_spread_pp": -1.004,
+      "t": -1.231,
+      "dates": 13
+    },
+    {
+      "year": "2014",
+      "mean_spread_pp": 0.852,
+      "t": 1.309,
+      "dates": 12
+    },
+    {
+      "year": "2015",
+      "mean_spread_pp": -2.166,
+      "t": -2.125,
+      "dates": 13
+    },
+    {
+      "year": "2016",
+      "mean_spread_pp": -2.166,
+      "t": -1.51,
+      "dates": 12
+    },
+    {
+      "year": "2017",
+      "mean_spread_pp": 0.799,
+      "t": 0.766,
+      "dates": 13
+    },
+    {
+      "year": "2018",
+      "mean_spread_pp": -2.165,
+      "t": -1.93,
+      "dates": 12
+    },
+    {
+      "year": "2019",
+      "mean_spread_pp": -0.38,
+      "t": -0.371,
+      "dates": 13
+    },
+    {
+      "year": "2020",
+      "mean_spread_pp": 0.797,
+      "t": 0.774,
+      "dates": 13
+    },
+    {
+      "year": "2021",
+      "mean_spread_pp": 1.586,
+      "t": 1.197,
+      "dates": 12
+    },
+    {
+      "year": "2022",
+      "mean_spread_pp": -0.153,
+      "t": -0.105,
+      "dates": 13
+    },
+    {
+      "year": "2023",
+      "mean_spread_pp": -0.999,
+      "t": -1.222,
+      "dates": 12
+    },
+    {
+      "year": "2024",
+      "mean_spread_pp": 0.457,
+      "t": 0.541,
+      "dates": 13
+    },
+    {
+      "year": "2025",
+      "mean_spread_pp": 2.477,
+      "t": 2.094,
+      "dates": 12
+    },
+    {
+      "year": "2026",
+      "mean_spread_pp": -2.955,
+      "t": -0.829,
+      "dates": 11
+    }
+  ],
+  "fig4": {
+    "stock-signal/four-factor": {
+      "NVDA": "neutral",
+      "MU": "neutral",
+      "AMD": "neutral",
+      "GOOGL": "neutral",
+      "AVGO": "neutral",
+      "NBIS": "bearish",
+      "SNDK": "neutral"
+    },
+    "stock-playbook/dcf": {
+      "NVDA": "bearish",
+      "AMD": "bearish",
+      "MU": "bearish",
+      "AVGO": "bearish",
+      "SNDK": "none",
+      "GOOGL": "none",
+      "NBIS": "none"
+    },
+    "stock-playbook/factor-rank": {
+      "SNDK": "bullish",
+      "NBIS": "bullish",
+      "MU": "neutral",
+      "NVDA": "neutral",
+      "GOOGL": "neutral",
+      "AMD": "bearish",
+      "AVGO": "bearish"
+    },
+    "stock-playbook/baseline-momentum": {
+      "NVDA": "bearish",
+      "AMD": "bearish",
+      "MU": "bearish",
+      "AVGO": "neutral",
+      "SNDK": "bearish",
+      "NBIS": "bearish",
+      "GOOGL": "neutral"
+    },
+    "stock-playbook/baseline-bullish": {
+      "NVDA": "bullish",
+      "AMD": "bullish",
+      "MU": "bullish",
+      "AVGO": "bullish",
+      "SNDK": "bullish",
+      "NBIS": "bullish",
+      "GOOGL": "bullish"
+    }
+  }
+}
